@@ -31,6 +31,8 @@ extends RefCounted
 ##     towers_built                 int     cumulative towers built (never sold)
 ##     towers_upgraded              int     cumulative upgrade actions applied
 ##     towers_final                 int     towers standing at run end
+##     towers_by_type               Dictionary  type_id -> count of that type
+##                                   standing at run end (sampled from game.towers)
 ##     steps                        int     simulation ticks elapsed
 ##     core_life_history[]          [{wave, core_hp}]  core HP after each wave
 ##     wave_history[]               per-wave snapshot:
@@ -130,6 +132,14 @@ func _run_one(scene_root: Node, run_index: int, total_waves: int, seed: int, bot
 		outcome = "loss"
 		final_wave = g.wave
 
+	# Final tower composition by type (ADDITIVE field for node12 strategy_diversity).
+	var towers_by_type: Dictionary = {}
+	for t in g.towers:
+		if t == null or not is_instance_valid(t):
+			continue
+		var tid: String = t.type_id
+		towers_by_type[tid] = int(towers_by_type.get(tid, 0)) + 1
+
 	var record: Dictionary = {
 		"run": run_index,
 		"seed": seed,
@@ -143,6 +153,7 @@ func _run_one(scene_root: Node, run_index: int, total_waves: int, seed: int, bot
 		"towers_built": bot.towers_built,
 		"towers_upgraded": bot.towers_upgraded,
 		"towers_final": g.towers.size(),
+		"towers_by_type": towers_by_type,
 		"steps": steps,
 		"core_life_history": core_life_history,
 		"wave_history": wave_history,

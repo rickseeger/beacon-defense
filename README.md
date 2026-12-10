@@ -155,6 +155,7 @@ The JSON report (`tools/balance_engine.gd` documents every field) has this shape
       final_gold, final_core_hp          terminal economy/core state
       towers_built, towers_upgraded      cumulative build/upgrade actions
       towers_final                       towers standing at run end
+      towers_by_type                     {type_id -> count} standing at run end
       steps                              simulation ticks elapsed
       core_life_history[]                [{wave, core_hp}] core HP after each wave
       wave_history[]                     per-wave snapshot {wave, core_hp, gold,
@@ -175,6 +176,25 @@ Asserts the driver yields N valid rows, outcomes in {win, loss}, `final_wave >= 
 and a win rate that is a real number in [0,1] — over both a win batch (archer bot)
 and a loss batch (no-build bot).
 
+## Balance metrics (node12)
+
+`tools/balance_metrics.gd` implements the five balance metrics as pure functions
+over a run-log report — no game state, no I/O, no rendering. Each returns a plain
+Dictionary; `compute_all(report)` aggregates all five:
+
+    win_rate_vs_wave       the reached_rate/cleared_rate survival curve + final win rate
+    tension                fraction of runs that reach a near-loss low-core state
+                           (core <= 25% of max, i.e. <= 5) and still win
+    decision_density       (towers_built + towers_upgraded) per game-minute, averaged
+    strategy_diversity     tower-composition dominance (within-run spread + per-strategy
+                           breakdown); reads the per-run towers_by_type field
+    difficulty_curve_shape monotonicity, break wave (first reached_rate < 0.5), steepness
+
+Run the metrics contract test (synthetic fixtures for every edge case plus a small
+real batch through the engine):
+
+    godot --headless --path . --script res://tests/test_balance_metrics.gd
+
 ## Project layout
 
     project.godot            engine config
@@ -194,5 +214,7 @@ and a loss batch (no-build bot).
     tools/balance_bot.gd     scripted bot (archer strategy; node11 extends)
     tools/balance_engine.gd  harness core: batch runs, run-log schema, summary
     tools/balance_harness.gd CLI driver (godot --headless --script ...)
+    tools/balance_metrics.gd five balance metrics as pure functions (node12)
     tests/test_balance_harness.gd  contract test for the harness
+    tests/test_balance_metrics.gd  metrics contract test (synthetic + real batch)
     balance-results/         committed 100-game run (JSON + CSV)
