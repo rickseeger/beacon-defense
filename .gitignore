@@ -1,3 +1,7 @@
 .godot/
 *.log
 screenshot.png
+
+# Godot CSV-translation import artifacts (tools/*.csv are data, not translations)
+*.csv.import
+*.translation

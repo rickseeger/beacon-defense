@@ -114,6 +114,18 @@ var hud_layer: CanvasLayer
 
 
 func _ready() -> void:
+	# --- Headless smoke test: run with `--smoke` (default 20 waves) or `--smoke-waves N`.
+	# Detected first so the rest of _ready skips the interactive startup path.
+	var user_args := OS.get_cmdline_user_args()
+	var smoke_waves := -1
+	for i in range(user_args.size()):
+		if user_args[i] == "--smoke":
+			smoke_waves = 20
+		elif user_args[i] == "--smoke-waves" and i + 1 < user_args.size():
+			smoke_waves = int(user_args[i + 1])
+	if smoke_waves > 0:
+		manual_step = true
+
 	curve = Curve2D.new()
 	curve.bake_interval = 8.0
 	for p in PATH_POINTS:
@@ -151,6 +163,11 @@ func _ready() -> void:
 
 	if not manual_step:
 		queue_redraw()
+
+	if smoke_waves > 0:
+		_run_smoke_test(smoke_waves)
+		get_tree().quit(0)
+		return
 
 
 func _draw() -> void:
@@ -495,3 +512,45 @@ func _update_hud() -> void:
 	if hud == null:
 		return
 	hud.refresh_from_game(self)
+
+## Headless smoke test: play `waves` waves with a fixed auto-place + upgrade
+## strategy and no display, then print one SMOKE END summary line. Used to
+## verify the exported desktop binary plays a wave loop to completion
+## without crashing.
+func _run_smoke_test(waves: int) -> void:
+	const DT := 0.05
+	const MAX_STEPS := 4000000
+	state = STATE_PLAYING
+	gold = 200
+	total_waves = waves
+	start_wave(1)
+
+	var auto_cells: Array = [
+		Vector2i(3, 2), Vector2i(6, 2), Vector2i(9, 2), Vector2i(12, 2),
+		Vector2i(15, 2), Vector2i(18, 2),
+		Vector2i(3, 6), Vector2i(6, 6), Vector2i(9, 6), Vector2i(12, 6),
+		Vector2i(15, 6), Vector2i(18, 6),
+		Vector2i(15, 10), Vector2i(18, 10), Vector2i(20, 10),
+	]
+	var type_cycle: Array = ["archer", "mage", "artillery", "barracks"]
+	var next_cell := 0
+	var steps := 0
+	while steps < MAX_STEPS:
+		tick(DT)
+		while next_cell < auto_cells.size():
+			var t: Tower = place_tower(auto_cells[next_cell], type_cycle[next_cell % type_cycle.size()])
+			if t == null:
+				break
+			next_cell += 1
+		for t in towers:
+			while t.level < TowerDB.max_level(t.type_id) and gold >= TowerDB.upgrade_cost(t.type_id, t.level):
+				upgrade_tower(t)
+		steps += 1
+		if state == STATE_GAME_OVER or state == STATE_VICTORY:
+			break
+		if waves_completed >= total_waves:
+			break
+	print("SMOKE END state=%d waves_completed=%d wave=%d core_hp=%d gold=%d kills=%d leaks=%d towers=%d steps=%d" % [
+		state, waves_completed, wave, core_node.hp, gold, total_kills, total_leaks, towers.size(), steps
+	])
+

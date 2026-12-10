@@ -12,6 +12,16 @@ A simple but deeply engaging tower-defense game for Android (and Linux desktop).
 
 The measure of success is the **"one more wave" pull**.
 
+## Play on Linux desktop (one command)
+
+    git clone git@github.com:rickseeger/beacon-defense.git
+    cd beacon-defense
+    ./run.sh
+
+Launches the pre-built Linux desktop build (x86_64) — no Godot install, no
+checksum/wget ceremony. See `BUILD-LINUX.md` to rebuild the binary or run the
+headless smoke test.
+
 ## How it's built
 
 - **Engine:** Godot (2D) — a single codebase that runs on the Linux desktop for development and exports to an installable Android APK for play.
@@ -33,7 +43,7 @@ schema. An in-game HUD (node6) layers Control nodes over the world on a
 CanvasLayer: live gold/wave/core-life labels plus build/upgrade/sell
 controls that drive the same place_tower/upgrade_tower/sell_tower entry
 points the bots use, with unified mouse + touch input (no OS-specific code).
-The Android build is still ahead.
+A signed Android APK (node9) and a runnable Linux desktop build (node17) are both exported from this one codebase.
 
 ## The four tower types (game logic)
 
