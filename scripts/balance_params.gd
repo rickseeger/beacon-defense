@@ -51,7 +51,7 @@ const SPAWN_INTERVAL := 0.8
 const TOWERS := {
 	"archer": {
 		"name": "Archer Tower",
-		"build_cost": 100,
+		"build_cost": 65,
 		"refund_fraction": 0.7,
 		"upgrade_costs": [0, 70, 100],
 		"tiers": [
@@ -62,7 +62,7 @@ const TOWERS := {
 	},
 	"mage": {
 		"name": "Mage Tower",
-		"build_cost": 240,
+		"build_cost": 180,
 		"refund_fraction": 0.7,
 		"upgrade_costs": [0, 110, 160],
 		"tiers": [
@@ -115,7 +115,7 @@ const ENEMIES := {
 		"armor": 0.0,
 		"core_damage": 1,
 		"air": false,
-		"kill_reward": 10,
+		"kill_reward": 6,
 	},
 	"fast": {
 		"name": "Fast",
@@ -124,7 +124,7 @@ const ENEMIES := {
 		"armor": 0.0,
 		"core_damage": 1,
 		"air": false,
-		"kill_reward": 12,
+		"kill_reward": 8,
 	},
 	"armored": {
 		"name": "Armored",
@@ -133,7 +133,7 @@ const ENEMIES := {
 		"armor": 12.0,
 		"core_damage": 1,
 		"air": false,
-		"kill_reward": 18,
+		"kill_reward": 12,
 	},
 	"flying": {
 		"name": "Flying",
@@ -142,7 +142,7 @@ const ENEMIES := {
 		"armor": 0.0,
 		"core_damage": 1,
 		"air": true,
-		"kill_reward": 15,
+		"kill_reward": 10,
 	},
 	"boss": {
 		"name": "Boss",
@@ -151,7 +151,7 @@ const ENEMIES := {
 		"armor": 8.0,
 		"core_damage": 5,
 		"air": false,
-		"kill_reward": 100,
+		"kill_reward": 70,
 	},
 }
 
@@ -186,5 +186,5 @@ const WAVE_ARMORED_REM := 2
 const WAVE_FLYING_PER_WAVE := 1
 
 ## Wave-clear income: gold awarded when the last enemy of a wave is gone.
-const WAVE_CLEAR_REWARD_BASE := 40
-const WAVE_CLEAR_REWARD_GROWTH := 10
+const WAVE_CLEAR_REWARD_BASE := 30
+const WAVE_CLEAR_REWARD_GROWTH := 8

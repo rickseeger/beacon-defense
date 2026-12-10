@@ -1,0 +1,84 @@
+# G29 Beacon Defense - full balance sweep report (node15)
+# grid: 5 strategies x 1 difficulty x 5 economy = 25 cells
+# games per cell: 20, waves per game: 20, first seed: 1000
+# difficulty (enemy-HP multiplier): 1.0
+# economy (gold-income multiplier): 0.5 0.75 1.0 1.5 2.0
+# throughput: 3.239 runs/second (500 games in 154.39 s)
+# DIFFICULTY-CURVE SHAPE
+# ======================
+# win rate by difficulty (avg over 5 economy levels)
+# strategy               1.0
+# archer-rush        0.800
+# mage-focus         0.600
+# artillery-siege    0.200
+# barracks-block     0.600
+# balanced-mix       0.800
+# 
+# difficulty monotonicity (should decline as difficulty rises):
+#   archer-rush      monotonic non-increasing
+#   mage-focus       monotonic non-increasing
+#   artillery-siege  monotonic non-increasing
+#   barracks-block   monotonic non-increasing
+#   balanced-mix     monotonic non-increasing
+# 
+# win rate by economy (avg over 1 difficulty levels)
+# strategy               0.5    0.75     1.0     1.5     2.0
+# archer-rush        0.000   1.000   1.000   1.000   1.000
+# mage-focus         0.000   0.000   1.000   1.000   1.000
+# artillery-siege    0.000   0.000   0.000   0.000   1.000
+# barracks-block     0.000   0.000   1.000   1.000   1.000
+# balanced-mix       0.000   1.000   1.000   1.000   1.000
+# 
+# aggregate curve (all strategies):
+#   win rate at difficulty 0.5 = 0.600, at difficulty 2.0 = 0.600 (drop 0.000)
+#   steepest single difficulty step:  (delta -0.000)
+#   win rate at economy 0.5 = 0.000, at economy 2.0 = 1.000 (gain +1.000)
+#   SHAPE: smooth, monotonic difficulty curve (win rate falls steadily as enemy HP rises).
+#   SHAPE: shallow curve - even the hardest cell stays >= 50%% win rate (game may be too easy at the top end).
+# 
+# STRATEGY DOMINANCE (does one bot strategy dominate the grid?)
+# ------------------------------------------------------------
+# strategy          cells  min_win  max_win  avg_win  note
+# archer-rush           5     0.000     1.000    0.800  
+# mage-focus            5     0.000     1.000    0.600  
+# artillery-siege       5     0.000     1.000    0.200  
+# barracks-block        5     0.000     1.000    0.600  
+# balanced-mix          5     0.000     1.000    0.800  
+#   RESULT: no single strategy wins or loses every cell -> no dominant strategy.
+# 
+# STRATEGY-DIVERSITY CHECK (single dominant tower composition?)
+# ===========================================================
+#   tower composition of winning runs (towers standing at end of each win):
+#     archer         4520 towers    50.0%
+#     artillery       860 towers     9.5%
+#     barracks       1980 towers    21.9%
+#     mage           1680 towers    18.6%
+#   dominant tower type: archer (50.0% of winning towers)
+#   distinct winning compositions: 15   most common: "archer:34" (6.7% of wins)
+#   FLAG: YES - a single tower type (archer) dominates winning compositions (50.0% >= 50%).
+strategy,difficulty,economy,num_games,wr_win_rate,wr_num_waves,tension,tension_near_loss_runs,tension_near_loss_wins,dd_decision_density,dd_aggregate_density,dd_total_decisions,dd_total_minutes,div_diversity,div_dominant_fraction,div_num_runs_with_towers,div_total_towers,div_distinct_compositions,dcs_monotonic_non_increasing,dcs_break_wave,dcs_steepness,dcs_first_reached_rate,dcs_last_reached_rate
+archer-rush,1.0,0.5,20,0.0,20,0.0,0,0,0.54844606946984,0.54844606946984,40,72.9333333333333,0.0,1.0,20,40,1,true,6,0.05263157894737,1.0,0.0
+archer-rush,1.0,0.75,20,1.0,20,0.0,0,0,7.00850296315383,7.00850296315383,1360,194.05,0.0,1.0,20,680,1,true,-1,0.0,1.0,1.0
+archer-rush,1.0,1.0,20,1.0,20,0.0,0,0,12.519048177236,12.519048177236,1780,142.183333333333,0.0,1.0,20,880,1,true,-1,0.0,1.0,1.0
+archer-rush,1.0,1.5,20,1.0,20,0.0,0,0,20.6896551724138,20.6896551724138,2640,127.6,0.0,1.0,20,1180,1,true,-1,0.0,1.0,1.0
+archer-rush,1.0,2.0,20,1.0,20,0.0,0,0,26.8395976707252,26.8395976707253,3380,125.933333333333,0.0,1.0,20,1360,1,true,-1,0.0,1.0,1.0
+mage-focus,1.0,0.5,20,0.0,20,0.0,0,0,0.0,0.0,0,55.0666666666666,0.0,0.0,0,0,0,true,5,0.05263157894737,1.0,0.0
+mage-focus,1.0,0.75,20,0.0,20,0.0,0,0,0.0,0.0,0,55.0666666666666,0.0,0.0,0,0,0,true,5,0.05263157894737,1.0,0.0
+mage-focus,1.0,1.0,20,1.0,20,0.0,0,0,4.91312162971839,4.91312162971839,820,166.9,0.0,1.0,20,280,1,true,-1,0.0,1.0,1.0
+mage-focus,1.0,1.5,20,1.0,20,0.0,0,0,9.06764168190128,9.06764168190128,1240,136.75,0.0,1.0,20,420,1,true,-1,0.0,1.0,1.0
+mage-focus,1.0,2.0,20,1.0,20,0.0,0,0,13.3512064343163,13.3512064343164,1660,124.333333333333,0.0,1.0,20,560,1,true,-1,0.0,1.0,1.0
+artillery-siege,1.0,0.5,20,0.0,20,0.0,0,0,0.0,0.0,0,55.0666666666666,0.0,0.0,0,0,0,true,5,0.05263157894737,1.0,0.0
+artillery-siege,1.0,0.75,20,0.0,20,0.0,0,0,0.0,0.0,0,55.0666666666666,0.0,0.0,0,0,0,true,5,0.05263157894737,1.0,0.0
+artillery-siege,1.0,1.0,20,0.0,20,0.0,20,0,1.43266475644699,1.43266475644699,100,69.8,0.0,1.0,20,40,1,true,9,0.05263157894737,1.0,0.0
+artillery-siege,1.0,1.5,20,0.0,20,0.0,20,0,6.12479265024882,6.12479265024882,800,130.616666666667,0.0,1.0,20,280,1,true,19,0.05263157894737,1.0,0.0
+artillery-siege,1.0,2.0,20,1.0,20,0.0,0,0,10.6775136646752,10.6775136646752,1400,131.116666666667,0.0,1.0,20,480,1,true,-1,0.0,1.0,1.0
+barracks-block,1.0,0.5,20,0.0,20,0.0,0,0,0.0,0.0,0,55.0666666666666,0.0,0.0,0,0,0,true,5,0.05263157894737,1.0,0.0
+barracks-block,1.0,0.75,20,0.0,20,0.0,20,0,2.17283950617284,2.17283950617284,220,101.25,0.0,1.0,20,100,1,true,12,0.05263157894737,1.0,0.0
+barracks-block,1.0,1.0,20,1.0,20,1.0,20,20,4.6875,4.6875,960,204.8,0.0,1.0,20,420,1,true,-1,0.0,1.0,1.0
+barracks-block,1.0,1.5,20,1.0,20,0.0,0,0,7.76196636481242,7.76196636481242,1400,180.366666666667,0.0,1.0,20,500,1,true,-1,0.0,1.0,1.0
+barracks-block,1.0,2.0,20,1.0,20,0.0,0,0,10.3871928518243,10.3871928518243,1860,179.066666666667,0.0,1.0,20,640,1,true,-1,0.0,1.0,1.0
+balanced-mix,1.0,0.5,20,0.0,20,0.0,0,0,0.53667262969589,0.53667262969589,40,74.5333333333334,0.0,1.0,20,20,1,true,6,0.05263157894737,1.0,0.0
+balanced-mix,1.0,0.75,20,1.0,20,0.0,0,0,4.46735395189003,4.46735395189003,780,174.6,0.75,0.25,20,240,1,true,-1,0.0,1.0,1.0
+balanced-mix,1.0,1.0,20,1.0,20,0.0,0,0,7.31532393019364,7.31532393019364,1020,139.433333333333,0.75,0.25,20,320,1,true,-1,0.0,1.0,1.0
+balanced-mix,1.0,1.5,20,1.0,20,0.0,0,0,11.6703903272441,11.670390327244,1480,126.816666666667,0.73913043478261,0.26086956521739,20,460,1,true,-1,0.0,1.0,1.0
+balanced-mix,1.0,2.0,20,1.0,20,0.0,0,0,15.3379891948873,15.3379891948873,1940,126.483333333333,0.74193548387097,0.25806451612903,20,620,1,true,-1,0.0,1.0,1.0

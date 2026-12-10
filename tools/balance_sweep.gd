@@ -23,6 +23,8 @@ extends SceneTree
 ##   --out DIR       output directory (default res://tools)
 ##   --name PREFIX   output file prefix (default balance_report)
 ##   --verbose       print per-cell one-line results
+##   --diffs LIST    comma-separated difficulty ids to sweep (default: all)
+##   --econs LIST    comma-separated economy ids to sweep (default: all)
 ##
 ## The sweep is driven as a coroutine and `await`s one frame between cells. The
 ## balance engine runs a whole cell's batch inside a single SceneTree frame;
@@ -68,6 +70,8 @@ const COLUMNS := [
 
 var _rows: Array = []
 var _warnings: Array = []
+var _diffs: Array = []
+var _econs: Array = []
 # Cross-cell accumulators for the strategy-diversity (dominant composition) check.
 var _win_tower_counts: Dictionary = {}
 var _all_tower_counts: Dictionary = {}
@@ -93,6 +97,8 @@ func _run() -> void:
 	var out_dir := "res://tools"
 	var name_prefix := "balance_report"
 	var verbose := false
+	var diff_filter := ""
+	var econ_filter := ""
 
 	var i := 0
 	while i < args.size():
@@ -107,22 +113,28 @@ func _run() -> void:
 			out_dir = args[i + 1]; i += 2
 		elif a == "--name" and i + 1 < args.size():
 			name_prefix = args[i + 1]; i += 2
+		elif a == "--diffs" and i + 1 < args.size():
+			diff_filter = args[i + 1]; i += 2
+		elif a == "--econs" and i + 1 < args.size():
+			econ_filter = args[i + 1]; i += 2
 		elif a == "--verbose":
 			verbose = true; i += 1
 		else:
 			i += 1
 
 	_total_waves = total_waves
+	_diffs = _filter_levels(DIFFICULTY_LEVELS, diff_filter, "difficulty")
+	_econs = _filter_levels(ECONOMY_LEVELS, econ_filter, "economy")
 
 	var strategies: Array = BotLibrary.ids()
 	var engine = EngineScript.new()
 	var metrics = MetricsScript.new()
 
-	var total_cells: int = strategies.size() * DIFFICULTY_LEVELS.size() * ECONOMY_LEVELS.size()
+	var total_cells: int = strategies.size() * _diffs.size() * _econs.size()
 	var total_games: int = total_cells * num_games
 
 	print("BALANCE SWEEP: %d strategies x %d difficulty x %d economy = %d cells, %d games/cell, %d waves/game" % [
-		strategies.size(), DIFFICULTY_LEVELS.size(), ECONOMY_LEVELS.size(),
+		strategies.size(), _diffs.size(), _econs.size(),
 		total_cells, num_games, total_waves])
 
 	var seed_cursor: int = first_seed
@@ -130,8 +142,8 @@ func _run() -> void:
 	var games_run: int = 0
 
 	for sid in strategies:
-		for d in DIFFICULTY_LEVELS:
-			for e in ECONOMY_LEVELS:
+		for d in _diffs:
+			for e in _econs:
 				var bot = BotLibrary.new_strategy(sid)
 				var report: Dictionary = engine.run_batch(
 					root, num_games, total_waves, seed_cursor, bot,
@@ -266,6 +278,27 @@ func _csv_escape(v) -> String:
 # Analysis helpers (difficulty-curve shape + strategy-diversity check)
 # ---------------------------------------------------------------------------
 
+## Filter a levels array to the comma-separated `csv` ids (empty => keep all),
+## preserving the canonical order. Unknown ids are ignored with a warning.
+func _filter_levels(levels: Array, csv: String, axis: String) -> Array:
+	if csv.strip_edges().is_empty():
+		return levels
+	var wanted: Dictionary = {}
+	for tok in csv.split(","):
+		var k: String = tok.strip_edges()
+		if not k.is_empty():
+			wanted[k] = true
+	var out: Array = []
+	for lv in levels:
+		var lid: String = str(lv["id"])
+		if wanted.has(lid):
+			out.append(lv)
+			wanted.erase(lid)
+	for missing in wanted.keys():
+		print("balance_sweep: WARNING unknown %s id '%s' ignored" % [axis, str(missing)])
+	return out
+
+
 func _ordered_strategy_ids() -> Array:
 	var seen := {}
 	var out: Array = []
@@ -279,14 +312,14 @@ func _ordered_strategy_ids() -> Array:
 
 func _diff_ids() -> Array:
 	var out: Array = []
-	for d in DIFFICULTY_LEVELS:
+	for d in _diffs:
 		out.append(str(d["id"]))
 	return out
 
 
 func _econ_ids() -> Array:
 	var out: Array = []
-	for e in ECONOMY_LEVELS:
+	for e in _econs:
 		out.append(str(e["id"]))
 	return out
 
@@ -519,7 +552,7 @@ func _write_csv(out_dir: String, name_prefix: String, info: Dictionary) -> void:
 	var lines: Array = []
 	lines.append("# G29 Beacon Defense - full balance sweep report (node15)")
 	lines.append("# grid: %d strategies x %d difficulty x %d economy = %d cells" % [
-		BotLibrary.ids().size(), DIFFICULTY_LEVELS.size(), ECONOMY_LEVELS.size(), int(info["total_cells"])])
+		BotLibrary.ids().size(), _diffs.size(), _econs.size(), int(info["total_cells"])])
 	lines.append("# games per cell: %d, waves per game: %d, first seed: %d" % [
 		int(info["num_games_per_cell"]), int(info["total_waves"]), int(info["first_seed"])])
 	lines.append("# difficulty (enemy-HP multiplier): %s" % " ".join(_diff_ids()))
@@ -554,7 +587,7 @@ func _write_txt(out_dir: String, name_prefix: String, info: Dictionary) -> void:
 	L.append("=======================================================")
 	L.append("generated: " + Time.get_datetime_string_from_system())
 	L.append("grid: %d strategies x %d difficulty x %d economy = %d cells" % [
-		BotLibrary.ids().size(), DIFFICULTY_LEVELS.size(), ECONOMY_LEVELS.size(), int(info["total_cells"])])
+		BotLibrary.ids().size(), _diffs.size(), _econs.size(), int(info["total_cells"])])
 	L.append("games per cell: %d   waves per game: %d   first seed: %d" % [
 		int(info["num_games_per_cell"]), int(info["total_waves"]), int(info["first_seed"])])
 	L.append("")

@@ -1,0 +1,50 @@
+G29 Beacon Defense - node19 economy re-tune (default economy)
+=============================================================
+
+What changed (scripts/balance_params.gd, economy knobs only):
+  archer build cost  100 -> 65
+  mage build cost    240 -> 180
+  artillery cost     200  (unchanged)
+  barracks cost      140  (unchanged)
+  kill rewards       grunt 10->6, fast 12->8, armored 18->12, flying 15->10, boss 100->70
+  wave-clear reward  40+10*(n-1) -> 30+8*(n-1)
+  START_GOLD, core HP, enemy HP/armor, tower damage/fire-rate: UNCHANGED
+
+Why: the default economy (1.0) was trivially winnable (4 of 5 strategies
+~100% win, barracks won 100% of all difficulty cells) and the economy axis
+was a binary cliff (0.5x ~0% everywhere, 0.75x+ ~100%). Cheap towers were too
+strong relative to income; kill income and the guaranteed wave-clear bonus
+snowballed every greedy strategy to victory.
+
+Result -- win rates at economy 1.0 across the difficulty axis (5 strategies x
+6 difficulty levels, 20 games/cell; cells are deterministic 0/1):
+
+  BEFORE (node15):  {archer 5/6, mage 5/6, artillery 0/6, barracks 6/6, balanced 5/6}
+                    barracks wins 100% of cells; four strategies >= 83%
+  AFTER  (node19):  {archer 5/6, mage 3/6, artillery 0/6, barracks 4/6, balanced 5/6}
+                    no strategy wins 100%; band spans 0%..83%
+
+  before win-count band {0,5,5,5,6}  ->  after {0,3,4,5,5}
+
+Result -- economy axis (aggregate win rate over all strategy x difficulty
+cells, full 150-cell grid, 1 game/cell):
+  BEFORE:  econ 0.5=0.000  0.75=0.333  1.0=0.700  1.5=1.000  2.0=1.000
+  AFTER:   econ 0.5=0.100  0.75=0.200  1.0=0.567  1.5=0.800  2.0=1.000
+
+The 0.5x economy level is no longer 0% everywhere (cheap archer wins at low
+difficulty), and 0.75x/1.0x are no longer ~100%. The default economy is now a
+real contest: artillery-siege (no air coverage) remains a deliberate all-loss
+strategy, while the other four span 50%-83% with no single dominant strategy.
+
+Known limitation (honest note for the playtest): with the multiplicative
+economy knob and a fully deterministic sim, each (strategy,difficulty) cell is
+binary (0 or 1), so the economy axis is a staircase of intermediate aggregate
+values rather than a smooth curve. The endpoint cells (0.5x at default
+difficulty, 2.0x at default difficulty) remain all-loss / all-win respectively
+because half income is fundamentally insufficient for 20 waves at 1.0x enemy
+HP, and double income is more than enough -- this is a property of the income
+multiplier, not a tunable-cliff regression.
+
+Evidence CSVs (parse the wr_win_rate cells; the prose above is not proof):
+  balance-results/node19_diff_axis.csv   (difficulty axis @ economy 1.0)
+  balance-results/node19_econ_axis.csv   (economy axis @ difficulty 1.0)

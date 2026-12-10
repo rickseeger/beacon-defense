@@ -1,0 +1,102 @@
+G29 Beacon Defense - full balance sweep report (node15)
+=======================================================
+generated: 2026-12-10T23:04:16
+grid: 5 strategies x 1 difficulty x 5 economy = 25 cells
+games per cell: 20   waves per game: 20   first seed: 1000
+
+THROUGHPUT: 3.239 runs/second  (500 games in 154.39 s)
+
+Axes:
+  difficulty (enemy-HP multiplier): 1.0
+  economy (gold-income multiplier):  0.5 0.75 1.0 1.5 2.0
+
+DIFFICULTY-CURVE SHAPE
+======================
+win rate by difficulty (avg over 5 economy levels)
+strategy               1.0
+archer-rush        0.800
+mage-focus         0.600
+artillery-siege    0.200
+barracks-block     0.600
+balanced-mix       0.800
+
+difficulty monotonicity (should decline as difficulty rises):
+  archer-rush      monotonic non-increasing
+  mage-focus       monotonic non-increasing
+  artillery-siege  monotonic non-increasing
+  barracks-block   monotonic non-increasing
+  balanced-mix     monotonic non-increasing
+
+win rate by economy (avg over 1 difficulty levels)
+strategy               0.5    0.75     1.0     1.5     2.0
+archer-rush        0.000   1.000   1.000   1.000   1.000
+mage-focus         0.000   0.000   1.000   1.000   1.000
+artillery-siege    0.000   0.000   0.000   0.000   1.000
+barracks-block     0.000   0.000   1.000   1.000   1.000
+balanced-mix       0.000   1.000   1.000   1.000   1.000
+
+aggregate curve (all strategies):
+  win rate at difficulty 0.5 = 0.600, at difficulty 2.0 = 0.600 (drop 0.000)
+  steepest single difficulty step:  (delta -0.000)
+  win rate at economy 0.5 = 0.000, at economy 2.0 = 1.000 (gain +1.000)
+  SHAPE: smooth, monotonic difficulty curve (win rate falls steadily as enemy HP rises).
+  SHAPE: shallow curve - even the hardest cell stays >= 50%% win rate (game may be too easy at the top end).
+
+STRATEGY DOMINANCE (does one bot strategy dominate the grid?)
+------------------------------------------------------------
+strategy          cells  min_win  max_win  avg_win  note
+archer-rush           5     0.000     1.000    0.800  
+mage-focus            5     0.000     1.000    0.600  
+artillery-siege       5     0.000     1.000    0.200  
+barracks-block        5     0.000     1.000    0.600  
+balanced-mix          5     0.000     1.000    0.800  
+  RESULT: no single strategy wins or loses every cell -> no dominant strategy.
+
+STRATEGY-DIVERSITY CHECK (single dominant tower composition?)
+===========================================================
+  tower composition of winning runs (towers standing at end of each win):
+    archer         4520 towers    50.0%
+    artillery       860 towers     9.5%
+    barracks       1980 towers    21.9%
+    mage           1680 towers    18.6%
+  dominant tower type: archer (50.0% of winning towers)
+  distinct winning compositions: 15   most common: "archer:34" (6.7% of wins)
+  FLAG: YES - a single tower type (archer) dominates winning compositions (50.0% >= 50%).
+
+Metrics per cell (headline values):
+  win_rate  = win_rate_vs_wave.win_rate (fraction of games won)
+  tension   = tension.tension (near-loss runs that still win)
+  density   = decision_density.decision_density (decisions per game-minute)
+  diversity = strategy_diversity.diversity (1 - dominant tower fraction)
+  break     = difficulty_curve_shape.break_wave (first wave below 50% reach)
+  steep     = difficulty_curve_shape.steepness (avg per-wave reach drop)
+
+strategy          diff   econ    games  win_rate  tension  density  diversity  break  steep
+----------------  -----  ------  -----  --------  -------  -------  ---------  -----  -----
+archer-rush       1.0    0.5        20     0.000    0.000     0.55      0.000      6  0.053
+archer-rush       1.0    0.75       20     1.000    0.000     7.01      0.000     -1  0.000
+archer-rush       1.0    1.0        20     1.000    0.000    12.52      0.000     -1  0.000
+archer-rush       1.0    1.5        20     1.000    0.000    20.69      0.000     -1  0.000
+archer-rush       1.0    2.0        20     1.000    0.000    26.84      0.000     -1  0.000
+mage-focus        1.0    0.5        20     0.000    0.000     0.00      0.000      5  0.053
+mage-focus        1.0    0.75       20     0.000    0.000     0.00      0.000      5  0.053
+mage-focus        1.0    1.0        20     1.000    0.000     4.91      0.000     -1  0.000
+mage-focus        1.0    1.5        20     1.000    0.000     9.07      0.000     -1  0.000
+mage-focus        1.0    2.0        20     1.000    0.000    13.35      0.000     -1  0.000
+artillery-siege   1.0    0.5        20     0.000    0.000     0.00      0.000      5  0.053
+artillery-siege   1.0    0.75       20     0.000    0.000     0.00      0.000      5  0.053
+artillery-siege   1.0    1.0        20     0.000    0.000     1.43      0.000      9  0.053
+artillery-siege   1.0    1.5        20     0.000    0.000     6.12      0.000     19  0.053
+artillery-siege   1.0    2.0        20     1.000    0.000    10.68      0.000     -1  0.000
+barracks-block    1.0    0.5        20     0.000    0.000     0.00      0.000      5  0.053
+barracks-block    1.0    0.75       20     0.000    0.000     2.17      0.000     12  0.053
+barracks-block    1.0    1.0        20     1.000    1.000     4.69      0.000     -1  0.000
+barracks-block    1.0    1.5        20     1.000    0.000     7.76      0.000     -1  0.000
+barracks-block    1.0    2.0        20     1.000    0.000    10.39      0.000     -1  0.000
+balanced-mix      1.0    0.5        20     0.000    0.000     0.54      0.000      6  0.053
+balanced-mix      1.0    0.75       20     1.000    0.000     4.47      0.750     -1  0.000
+balanced-mix      1.0    1.0        20     1.000    0.000     7.32      0.750     -1  0.000
+balanced-mix      1.0    1.5        20     1.000    0.000    11.67      0.739     -1  0.000
+balanced-mix      1.0    2.0        20     1.000    0.000    15.34      0.742     -1  0.000
+
+VALIDATION: all 25 cells produced finite, populated values for all five metrics.
