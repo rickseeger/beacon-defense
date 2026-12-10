@@ -56,7 +56,7 @@ const MainScript := preload("res://scripts/main.gd")
 
 const DT := 0.05
 const MAX_STEPS := 20_000_000
-const START_GOLD := 100
+const START_GOLD := BalanceParams.START_GOLD
 
 
 ## Run `num_games` full games (waves 1..total_waves) with `bot` (a BalanceBot),

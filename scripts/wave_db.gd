@@ -16,20 +16,22 @@ extends RefCounted
 ##   grunt     — wave 1+   (baseline; always present)
 ##   fast      — wave 3+   (every 3rd spawn, index % 3 == 1)
 ##   armored   — wave 5+   (every 3rd spawn, index % 3 == 2)
-##   flying    — wave 7+   (every 4th spawn, index % 4 == 3)
+##   flying    — wave 7+   (a fixed WAVE_FLYING_PER_WAVE count at the head of each wave)
 ##   boss      — milestone waves (5, 10, 15, …), appended last
 
-const BASE_DENSITY := 4        # enemies in wave 1
-const DENSITY_GROWTH := 2      # extra enemies per wave (wave N has BASE + (N-1)*GROWTH)
-const MILESTONE_EVERY := 5     # a boss appears every N waves, as the final enemy
+## All wave tunables live in BalanceParams (the single source of truth). These
+## constant names are kept so existing callers/tests (WaveDBScript.DENSITY_GROWTH,
+## WaveDBScript.MILESTONE_EVERY, ...) keep working unchanged.
+const BASE_DENSITY: int = BalanceParams.WAVE_BASE_DENSITY
+const DENSITY_GROWTH: int = BalanceParams.WAVE_DENSITY_GROWTH
+const MILESTONE_EVERY: int = BalanceParams.WAVE_MILESTONE_EVERY
 
-const UNLOCK_FAST := 3
-const UNLOCK_ARMORED := 5
-const UNLOCK_FLYING := 7
+const UNLOCK_FAST: int = BalanceParams.WAVE_UNLOCK_FAST
+const UNLOCK_ARMORED: int = BalanceParams.WAVE_UNLOCK_ARMORED
+const UNLOCK_FLYING: int = BalanceParams.WAVE_UNLOCK_FLYING
 
-# Wave-clear income: gold awarded when the last enemy of a wave is gone.
-const CLEAR_REWARD_BASE := 40
-const CLEAR_REWARD_GROWTH := 10
+const CLEAR_REWARD_BASE: int = BalanceParams.WAVE_CLEAR_REWARD_BASE
+const CLEAR_REWARD_GROWTH: int = BalanceParams.WAVE_CLEAR_REWARD_GROWTH
 
 
 ## How many enemies wave `wave` contains (excluding any boss).
@@ -44,11 +46,11 @@ static func is_milestone(wave: int) -> bool:
 
 ## The role spawned at position `index` within wave `wave` (deterministic).
 static func pick_role(wave: int, index: int) -> String:
-	if wave >= UNLOCK_FLYING and index % 4 == 3:
+	if wave >= UNLOCK_FLYING and index < BalanceParams.WAVE_FLYING_PER_WAVE:
 		return "flying"
-	if wave >= UNLOCK_ARMORED and index % 3 == 2:
+	if wave >= UNLOCK_ARMORED and index % BalanceParams.WAVE_ARMORED_MOD == BalanceParams.WAVE_ARMORED_REM:
 		return "armored"
-	if wave >= UNLOCK_FAST and index % 3 == 1:
+	if wave >= UNLOCK_FAST and index % BalanceParams.WAVE_FAST_MOD == BalanceParams.WAVE_FAST_REM:
 		return "fast"
 	return "grunt"
 

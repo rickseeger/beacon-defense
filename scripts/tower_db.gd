@@ -9,52 +9,7 @@ extends RefCounted
 ## FROM `level` TO `level+1` (index 0 is unused). `refund_fraction` is the
 ## fraction of total invested gold (build + upgrades paid) returned on sell.
 
-const DATA := {
-	"archer": {
-		"name": "Archer Tower",
-		"build_cost": 50,
-		"refund_fraction": 0.7,
-		"upgrade_costs": [0, 40, 60],
-		"tiers": [
-			{"damage": 20.0, "range": 130.0, "fire_interval": 0.6, "splash_radius": 0.0, "slow_pct": 0.0, "slow_duration": 0.0, "armor_pierce": 0.0},
-			{"damage": 40.0, "range": 160.0, "fire_interval": 0.45, "splash_radius": 0.0, "slow_pct": 0.0, "slow_duration": 0.0, "armor_pierce": 0.0},
-			{"damage": 70.0, "range": 190.0, "fire_interval": 0.32, "splash_radius": 0.0, "slow_pct": 0.0, "slow_duration": 0.0, "armor_pierce": 0.0},
-		],
-	},
-	"mage": {
-		"name": "Mage Tower",
-		"build_cost": 80,
-		"refund_fraction": 0.7,
-		"upgrade_costs": [0, 60, 90],
-		"tiers": [
-			{"damage": 30.0, "range": 120.0, "fire_interval": 0.8, "splash_radius": 55.0, "slow_pct": 0.0, "slow_duration": 0.0, "armor_pierce": 1.0},
-			{"damage": 55.0, "range": 140.0, "fire_interval": 0.7, "splash_radius": 65.0, "slow_pct": 0.0, "slow_duration": 0.0, "armor_pierce": 1.0},
-			{"damage": 90.0, "range": 165.0, "fire_interval": 0.6, "splash_radius": 80.0, "slow_pct": 0.0, "slow_duration": 0.0, "armor_pierce": 1.0},
-		],
-	},
-	"artillery": {
-		"name": "Artillery",
-		"build_cost": 120,
-		"refund_fraction": 0.7,
-		"upgrade_costs": [0, 90, 140],
-		"tiers": [
-			{"damage": 60.0, "range": 160.0, "fire_interval": 1.6, "splash_radius": 70.0, "slow_pct": 0.2, "slow_duration": 0.8, "armor_pierce": 0.0},
-			{"damage": 110.0, "range": 180.0, "fire_interval": 1.5, "splash_radius": 85.0, "slow_pct": 0.25, "slow_duration": 1.0, "armor_pierce": 0.0},
-			{"damage": 180.0, "range": 210.0, "fire_interval": 1.4, "splash_radius": 105.0, "slow_pct": 0.3, "slow_duration": 1.2, "armor_pierce": 0.0},
-		],
-	},
-	"barracks": {
-		"name": "Barracks",
-		"build_cost": 100,
-		"refund_fraction": 0.7,
-		"upgrade_costs": [0, 80, 120],
-		"tiers": [
-			{"block_count": 2, "blocker_hp": 60.0, "blocker_damage": 8.0, "blocker_attack_interval": 0.5, "block_radius": 24.0, "respawn_interval": 3.0},
-			{"block_count": 3, "blocker_hp": 90.0, "blocker_damage": 14.0, "blocker_attack_interval": 0.45, "block_radius": 24.0, "respawn_interval": 3.0},
-			{"block_count": 4, "blocker_hp": 140.0, "blocker_damage": 22.0, "blocker_attack_interval": 0.4, "block_radius": 26.0, "respawn_interval": 2.5},
-		],
-	},
-}
+const DATA := BalanceParams.TOWERS
 
 
 static func types() -> Array:

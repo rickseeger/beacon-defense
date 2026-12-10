@@ -4,60 +4,60 @@
 	"strategies": {
 		"archer-rush": {
 			"final_wave": 20,
-			"n_actions": 185,
-			"n_build": 64,
+			"n_actions": 100,
+			"n_build": 34,
 			"n_sell": 0,
-			"n_upgrade": 121,
+			"n_upgrade": 66,
 			"outcome": "win",
 			"towers_by_type": {
-				"archer": 64
+				"archer": 34
 			}
 		},
 		"artillery-siege": {
-			"final_wave": 10,
-			"n_actions": 20,
-			"n_build": 8,
+			"final_wave": 9,
+			"n_actions": 9,
+			"n_build": 3,
 			"n_sell": 0,
-			"n_upgrade": 12,
+			"n_upgrade": 6,
 			"outcome": "loss",
 			"towers_by_type": {
-				"artillery": 8
+				"artillery": 3
 			}
 		},
 		"balanced-mix": {
 			"final_wave": 20,
-			"n_actions": 118,
-			"n_build": 42,
+			"n_actions": 71,
+			"n_build": 25,
 			"n_sell": 4,
-			"n_upgrade": 72,
+			"n_upgrade": 42,
 			"outcome": "win",
 			"towers_by_type": {
-				"archer": 9,
-				"artillery": 10,
-				"barracks": 9,
-				"mage": 10
+				"archer": 6,
+				"artillery": 5,
+				"barracks": 5,
+				"mage": 5
 			}
 		},
 		"barracks-block": {
-			"final_wave": 11,
-			"n_actions": 27,
-			"n_build": 11,
+			"final_wave": 20,
+			"n_actions": 68,
+			"n_build": 26,
 			"n_sell": 0,
-			"n_upgrade": 16,
-			"outcome": "loss",
+			"n_upgrade": 42,
+			"outcome": "win",
 			"towers_by_type": {
-				"barracks": 11
+				"barracks": 26
 			}
 		},
 		"mage-focus": {
 			"final_wave": 20,
-			"n_actions": 119,
-			"n_build": 40,
+			"n_actions": 51,
+			"n_build": 17,
 			"n_sell": 0,
-			"n_upgrade": 79,
+			"n_upgrade": 34,
 			"outcome": "win",
 			"towers_by_type": {
-				"mage": 40
+				"mage": 17
 			}
 		}
 	},

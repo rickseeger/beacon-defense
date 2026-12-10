@@ -43,7 +43,8 @@ schema. The Android build is still ahead.
 Each tower has three tiers; upgrading changes its stats (damage/range/fire rate/splash
 for ranged towers, block count/blocker HP/damage for barracks). Selling returns
 `floor(total_invested * refund_fraction)` gold. All stats, costs, upgrade costs, and
-refund fractions live in `scripts/tower_db.gd` so the balance harness can tune them
+refund fractions live in `scripts/balance_params.gd` (the single source of truth)
+and are read by `scripts/tower_db.gd` so the balance harness can tune them
 without touching simulation code.
 
 ## The five enemy roles (game logic)
@@ -57,15 +58,16 @@ without touching simulation code.
 | Boss    | 600 | 35    | 8     | 5        | Very high HP; spawns last on milestone waves (every 5).             |
 
 Air targeting: archer and mage towers hit flying enemies; artillery (AoE) and barracks
-blockers do not. All stats live in `scripts/enemy_db.gd` so the balance harness can tune
-them without touching simulation code. Bosses spawn on milestone waves (5, 10, 15, 20…)
+blockers do not. All stats live in `scripts/balance_params.gd` (the single source of truth) and
+are read by `scripts/enemy_db.gd` so the balance harness can tune them without
+touching simulation code. Bosses spawn on milestone waves (5, 10, 15, 20…)
 as the last enemy in the wave.
 
 ## Waves, economy, and the core (game loop)
 
 The game loop is implemented as pure, headless-tested logic:
 
-- **Escalating waves** — `scripts/wave_db.gd` is the single source of truth. Each wave
+- **Escalating waves** — `scripts/balance_params.gd` is the single source of truth (read by `scripts/wave_db.gd`). Each wave
   is a *defined*, deterministic composition: density grows by 2 enemies per wave
   (wave 1 = 4 enemies), new roles unlock on a fixed schedule (fast at 3, armored at 5,
   flying at 7), and a boss is appended last every 5 waves. A later wave is measurably
@@ -76,8 +78,8 @@ The game loop is implemented as pure, headless-tested logic:
 - **Core** — the crystal beacon has limited life; each leaked enemy deals its
   `core_damage` to it, and the run ends the moment core life reaches zero.
 
-All stats live in the DB scripts so the balance harness can tune them without touching
-simulation code.
+All stats live in `scripts/balance_params.gd` (the single source of truth) so the
+balance harness can tune them without touching simulation code.
 
 ## Run the automated tests (headless, no display)
 
@@ -229,9 +231,10 @@ real batch through the engine):
     project.godot            engine config
     scenes/main.tscn         main scene (root Node2D -> scripts/main.gd)
     scripts/main.gd          game controller (path, waves, economy, core, placement, combat)
-    scripts/tower_db.gd      tower stats/costs/refunds (single source of truth)
-    scripts/enemy_db.gd      enemy roster stats (single source of truth)
-    scripts/wave_db.gd      wave composition/escalation + clear reward (source of truth)
+    scripts/balance_params.gd  ALL tunables (single source of truth)
+    scripts/tower_db.gd      tower stats/costs/refunds (delegates to balance_params)
+    scripts/enemy_db.gd      enemy roster stats (delegates to balance_params)
+    scripts/wave_db.gd      wave composition/escalation + clear reward (delegates to balance_params)
     scripts/tower.gd         tower node (data-driven, 4 types, 3 tiers)
     scripts/enemy.gd         enemy (walks path; armor, slow, blocked, contact attack)
     scripts/projectile.gd    projectile (homes, resolves impact via controller)

@@ -55,8 +55,8 @@ const BLOCKER_OFFSETS: Array = [
 ]
 
 # --- Economy / core
-var gold: int = 100
-var core_max_hp: int = 20
+var gold: int = BalanceParams.START_GOLD
+var core_max_hp: int = BalanceParams.CORE_MAX_HP
 
 # --- Balance tuning knobs (set by the balance harness; 1.0 = baseline).
 var difficulty: float = 1.0   # enemy HP multiplier
@@ -68,7 +68,7 @@ var economy: float = 1.0      # gold income multiplier (kill + wave-clear reward
 # growth, role unlocks, and clear reward are all tunable there.
 
 # --- Wave tuning
-const SPAWN_INTERVAL := 0.8
+const SPAWN_INTERVAL := BalanceParams.SPAWN_INTERVAL
 
 # --- State
 const STATE_READY := 0

@@ -14,53 +14,7 @@ extends RefCounted
 ##                cannot be blocked, and is targetable only by air towers
 ##   kill_reward  gold awarded on kill
 
-const DATA := {
-	"grunt": {
-		"name": "Grunt",
-		"hp": 30.0,
-		"speed": 60.0,
-		"armor": 0.0,
-		"core_damage": 1,
-		"air": false,
-		"kill_reward": 10,
-	},
-	"fast": {
-		"name": "Fast",
-		"hp": 15.0,
-		"speed": 130.0,
-		"armor": 0.0,
-		"core_damage": 1,
-		"air": false,
-		"kill_reward": 12,
-	},
-	"armored": {
-		"name": "Armored",
-		"hp": 80.0,
-		"speed": 40.0,
-		"armor": 12.0,
-		"core_damage": 1,
-		"air": false,
-		"kill_reward": 18,
-	},
-	"flying": {
-		"name": "Flying",
-		"hp": 20.0,
-		"speed": 90.0,
-		"armor": 0.0,
-		"core_damage": 1,
-		"air": true,
-		"kill_reward": 15,
-	},
-	"boss": {
-		"name": "Boss",
-		"hp": 600.0,
-		"speed": 35.0,
-		"armor": 8.0,
-		"core_damage": 5,
-		"air": false,
-		"kill_reward": 100,
-	},
-}
+const DATA := BalanceParams.ENEMIES
 
 
 static func types() -> Array:

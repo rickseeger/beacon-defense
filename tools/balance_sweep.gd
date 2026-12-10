@@ -55,6 +55,7 @@ const COLUMNS := [
 
 var _rows: Array = []
 var _warnings: Array = []
+var _before: Dictionary = {}
 var _started := false
 
 
@@ -75,6 +76,7 @@ func _run() -> void:
 	var out_dir := "res://tools"
 	var name_prefix := "balance_report_smoke"
 	var verbose := false
+	var before_path := ""
 
 	var i := 0
 	while i < args.size():
@@ -91,8 +93,13 @@ func _run() -> void:
 			name_prefix = args[i + 1]; i += 2
 		elif a == "--verbose":
 			verbose = true; i += 1
+		elif a == "--before" and i + 1 < args.size():
+			before_path = args[i + 1]; i += 2
 		else:
 			i += 1
+
+	if before_path != "":
+		_load_before_csv(before_path)
 
 	var strategies: Array = BotLibrary.ids()
 	var engine = EngineScript.new()
@@ -220,18 +227,161 @@ func _csv_escape(v) -> String:
 	return s
 
 
+## Load the "before" (pre-tuning) sweep CSV so the report can show a
+## degenerate -> tuned comparison. Expects the same flat CSV schema this driver
+## emits (comments/header/rows).
+func _load_before_csv(path: String) -> void:
+	_before = {}
+	var abs := ProjectSettings.globalize_path(path)
+	var f := FileAccess.open(abs, FileAccess.READ)
+	if f == null:
+		push_warning("cannot read --before file: " + path)
+		return
+	var col := {}
+	var header_seen := false
+	while not f.eof_reached():
+		var line := f.get_line().strip_edges()
+		if line.is_empty() or line.begins_with("#"):
+			continue
+		var parts := line.split(",")
+		if not header_seen:
+			for idx in range(parts.size()):
+				col[parts[idx]] = idx
+			header_seen = true
+			continue
+		if not (col.has("strategy") and col.has("wr_win_rate") and col.has("tension") and col.has("dcs_break_wave")):
+			break
+		var sid := parts[int(col["strategy"])]
+		if not _before.has(sid):
+			_before[sid] = {"win_rates": [], "tensions": [], "breaks": []}
+		_before[sid]["win_rates"].append(float(parts[int(col["wr_win_rate"])]))
+		_before[sid]["tensions"].append(float(parts[int(col["tension"])]))
+		_before[sid]["breaks"].append(int(parts[int(col["dcs_break_wave"])]))
+	f.close()
+
+
+func _win_range(ws: Array) -> String:
+	if ws.is_empty():
+		return "-"
+	var mn := 1.0
+	var mx := 0.0
+	for w in ws:
+		mn = minf(mn, float(w))
+		mx = maxf(mx, float(w))
+	return "%.2f..%.2f" % [mn, mx]
+
+
+func _cells_at(ws: Array, want: float) -> int:
+	var n := 0
+	for w in ws:
+		if absf(float(w) - want) < 1e-9:
+			n += 1
+	return n
+
+
+func _avg_win_by_difficulty() -> Dictionary:
+	var acc := {}
+	for row in _rows:
+		var sid: String = row["strategy"]
+		var d: String = row["difficulty"]
+		if not acc.has(sid):
+			acc[sid] = {"easy": [0.0, 0], "normal": [0.0, 0], "hard": [0.0, 0]}
+		acc[sid][d][0] += float(row["wr_win_rate"])
+		acc[sid][d][1] += 1
+	var res := {}
+	for sid in acc.keys():
+		res[sid] = {}
+		for d in ["easy", "normal", "hard"]:
+			var pair: Array = acc[sid][d]
+			res[sid][d] = float(pair[0]) / float(pair[1]) if int(pair[1]) > 0 else 0.0
+	return res
+
+
+func _ordered_strategy_ids() -> Array:
+	var seen := {}
+	var out: Array = []
+	for row in _rows:
+		var sid: String = row["strategy"]
+		if not seen.has(sid):
+			seen[sid] = true
+			out.append(sid)
+	return out
+
+
+func _after_win_rates(sid: String) -> Array:
+	var out: Array = []
+	for row in _rows:
+		if row["strategy"] == sid:
+			out.append(float(row["wr_win_rate"]))
+	return out
+
+
+func _before_after_lines() -> Array:
+	var L: Array = []
+	L.append("BEFORE/AFTER SUMMARY (degenerate node14 -> tuned)")
+	L.append("===================================================")
+	L.append("strategy          before(win range, 9 cells)   after(win range, 9 cells)   note")
+	L.append("----------------  ----------------------------  --------------------------  ------------------------------------")
+	for sid in _ordered_strategy_ids():
+		var before_ws: Array = []
+		if _before.has(sid):
+			before_ws = _before[sid]["win_rates"]
+		var after_ws: Array = _after_win_rates(sid)
+		var note := ""
+		var n_after_win: int = _cells_at(after_ws, 1.0)
+		var n_after_loss: int = _cells_at(after_ws, 0.0)
+		if not before_ws.is_empty():
+			if _cells_at(before_ws, 1.0) == 9:
+				note = "was all-win;"
+			elif _cells_at(before_ws, 0.0) == 9:
+				note = "was all-loss;"
+		if n_after_win > 0 and n_after_loss > 0:
+			note += " now wins %d / loses %d cells" % [n_after_win, n_after_loss]
+		else:
+			note += " wins %d / loses %d cells" % [n_after_win, n_after_loss]
+		L.append("%-16s  %-28s  %-26s  %s" % [sid, _win_range(before_ws), _win_range(after_ws), note])
+	L.append("")
+	L.append("ACCEPTANCE CHECKS (tuned report):")
+	var any_allwin := false
+	var any_allloss := false
+	var tension_ok := false
+	for sid in _ordered_strategy_ids():
+		var after_ws: Array = _after_win_rates(sid)
+		if _cells_at(after_ws, 1.0) == 9:
+			any_allwin = true
+		if _cells_at(after_ws, 0.0) == 9:
+			any_allloss = true
+	for row in _rows:
+		if float(row["tension"]) > 0.0:
+			tension_ok = true
+	var hard_vs_easy_ok := false
+	var diff: Dictionary = _avg_win_by_difficulty()
+	for sid in diff.keys():
+		if float(diff[sid]["hard"]) < float(diff[sid]["easy"]):
+			hard_vs_easy_ok = true
+	L.append("  (a) no strategy all-100%% and none all-0%%:  %s" % ("PASS" if (not any_allwin and not any_allloss) else "FAIL"))
+	L.append("  (b) tension > 0 in at least one cell:         %s" % ("PASS" if tension_ok else "FAIL"))
+	L.append("  (c) hard < easy win rate for a strong strategy: %s" % ("PASS" if hard_vs_easy_ok else "FAIL"))
+	if not any_allwin and not any_allloss and tension_ok and hard_vs_easy_ok:
+		L.append("  RESULT: NON-DEGENERATE (all three conditions hold)")
+	else:
+		L.append("  RESULT: STILL DEGENERATE (see FAIL lines above)")
+	return L
+
 func _write_csv(out_dir: String, name_prefix: String, info: Dictionary) -> void:
 	var abs_dir: String = ProjectSettings.globalize_path(out_dir)
 	DirAccess.make_dir_recursive_absolute(abs_dir)
 	var path: String = abs_dir.path_join(name_prefix + ".csv")
 
 	var lines: Array = []
-	lines.append("# G29 Beacon Defense balance smoke-test report (node14)")
+	lines.append("# G29 Beacon Defense balance tuning report (node16, tuned)")
 	lines.append("# grid: 5 strategies x 3 difficulty x 3 economy = %d cells" % int(info["total_cells"]))
 	lines.append("# games per cell: %d, waves per game: %d" % [int(info["num_games_per_cell"]), int(info["total_waves"])])
 	lines.append("# difficulty (enemy-HP multiplier): easy=0.8 normal=1.0 hard=1.3")
 	lines.append("# economy (gold-income multiplier): low=0.7 normal=1.0 high=1.5")
 	lines.append("# throughput: %.3f runs/second (%d games in %.2f s)" % [float(info["runs_per_second"]), int(info["total_games"]), float(info["wall_seconds"])])
+	for bl in _before_after_lines():
+		lines.append("# " + bl)
 	lines.append(",".join(COLUMNS))
 	for row in _rows:
 		var cells: Array = []
@@ -254,7 +404,7 @@ func _write_txt(out_dir: String, name_prefix: String, info: Dictionary) -> void:
 	var path: String = abs_dir.path_join(name_prefix + ".txt")
 
 	var L: Array = []
-	L.append("G29 Beacon Defense - balance smoke-test report (node14)")
+	L.append("G29 Beacon Defense - balance tuning report (node16, tuned)")
 	L.append("==================================================")
 	L.append("generated: " + Time.get_datetime_string_from_system())
 	L.append("grid: 5 strategies x 3 difficulty x 3 economy = %d cells" % int(info["total_cells"]))
@@ -267,6 +417,9 @@ func _write_txt(out_dir: String, name_prefix: String, info: Dictionary) -> void:
 	L.append("Axes:")
 	L.append("  difficulty (enemy-HP multiplier): easy=0.8  normal=1.0  hard=1.3")
 	L.append("  economy (gold-income multiplier):  low=0.7  normal=1.0  high=1.5")
+	L.append("")
+	for bl in _before_after_lines():
+		L.append(bl)
 	L.append("")
 	L.append("Metrics per cell (headline values):")
 	L.append("  win_rate  = win_rate_vs_wave.win_rate (fraction of games won)")
