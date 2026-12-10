@@ -87,3 +87,9 @@ static func upgrade_cost(type_id: String, from_level: int) -> int:
 
 static func tier_stats(type_id: String, level: int) -> Dictionary:
 	return DATA[type_id]["tiers"][level - 1]
+
+
+## Whether a tower type can target flying enemies. Archer (single-target) and
+## mage (armor-piercing splash) shoot up; artillery and barracks cannot.
+static func targets_air(type_id: String) -> bool:
+	return type_id == "archer" or type_id == "mage"

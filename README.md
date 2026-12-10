@@ -20,10 +20,11 @@ The measure of success is the **"one more wave" pull**.
 
 ## Status
 
-Four tower types are implemented as pure, headless-tested game logic, each with three
-upgrade tiers and a sell action returning a documented refund fraction. Rendering is
-placeholder shapes only; real art comes later. Enemy roster, balance harness, and the
-Android build are still ahead.
+Four tower types and a five-role enemy roster are implemented as pure, headless-tested
+game logic. Towers each have three upgrade tiers and a sell action returning a documented
+refund fraction; enemies have distinct health/armor/speed/core-damage stats and
+role-specific behavior (fast, armored, flying, boss). Rendering is placeholder shapes
+only; real art comes later. The balance harness and the Android build are still ahead.
 
 ## The four tower types (game logic)
 
@@ -40,6 +41,21 @@ for ranged towers, block count/blocker HP/damage for barracks). Selling returns
 refund fractions live in `scripts/tower_db.gd` so the balance harness can tune them
 without touching simulation code.
 
+## The five enemy roles (game logic)
+
+| Role    | HP  | Speed | Armor | Core dmg | Behavior                                                            |
+|---------|-----|-------|-------|----------|---------------------------------------------------------------------|
+| Grunt   | 30  | 60    | 0     | 1        | Baseline; walks the path.                                           |
+| Fast    | 15  | 130   | 0     | 1        | Low HP, high speed.                                                 |
+| Armored | 80  | 40    | 12    | 1        | High HP; flat armor reduces incoming damage (armor-pierce ignores). |
+| Flying  | 20  | 90    | 0     | 1        | Ignores the path (flies straight), can't be blocked, air-target only. |
+| Boss    | 600 | 35    | 8     | 5        | Very high HP; spawns last on milestone waves (every 5).             |
+
+Air targeting: archer and mage towers hit flying enemies; artillery (AoE) and barracks
+blockers do not. All stats live in `scripts/enemy_db.gd` so the balance harness can tune
+them without touching simulation code. Bosses spawn on milestone waves (5, 10, 15, 20…)
+as the last enemy in the wave.
+
 ## Run the automated tests (headless, no display)
 
     godot --headless --path . --script res://tests/test_runner.gd
@@ -48,7 +64,9 @@ Tests prove: enemy path leak, kill economy, wave completion, game over, and — 
 tower type — build, three-tier upgrade (stats change), sell refund math, plus each
 tower's distinguishing mechanic: archer hits exactly one target, mage ignores armor and
 splashes, artillery deals slow-fire AoE with a slow effect, and barracks blockers stop
-an advancing enemy.
+an advancing enemy. Tests also prove the enemy roster: five distinct roles, armored
+damage reduction, flying enemies ignoring blockers and being hit only by air towers,
+and bosses spawning only on milestone waves.
 
 ## Run the headless wave simulation (no display)
 
@@ -69,6 +87,7 @@ Writes /tmp/g29_shot.png.
     scenes/main.tscn         main scene (root Node2D -> scripts/main.gd)
     scripts/main.gd          game controller (path, waves, economy, core, placement, combat)
     scripts/tower_db.gd      tower stats/costs/refunds (single source of truth)
+    scripts/enemy_db.gd      enemy roster stats (single source of truth)
     scripts/tower.gd         tower node (data-driven, 4 types, 3 tiers)
     scripts/enemy.gd         enemy (walks path; armor, slow, blocked, contact attack)
     scripts/projectile.gd    projectile (homes, resolves impact via controller)

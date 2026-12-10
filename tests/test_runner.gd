@@ -14,6 +14,7 @@ extends SceneTree
 const MainScript := preload("res://scripts/main.gd")
 const EnemyScript := preload("res://scripts/enemy.gd")
 const TowerDBScript := preload("res://scripts/tower_db.gd")
+const EnemyDBScript := preload("res://scripts/enemy_db.gd")
 
 var checks: int = 0
 var failures: int = 0
@@ -50,6 +51,14 @@ func _run_all() -> void:
 	test_fire_rate_comparison()
 	test_barracks_block()
 	test_build_upgrade_sell_refund()
+	test_enemy_roster_stats()
+	test_setup_role_wiring()
+	test_armored_reduces_damage()
+	test_flying_ignores_blockers()
+	test_flying_targeting()
+	test_flying_splash_filter()
+	test_boss_spawns_only_at_milestones()
+	test_boss_spawns_in_wave()
 
 
 # ---------------------------------------------------------------------------
@@ -98,7 +107,7 @@ func test_path_leak() -> void:
 		g.tick(dt)
 		steps += 1
 	_check(g.total_leaks == 1, "one enemy leaked (reached the core)")
-	_check(g.core_node.hp == hp_before - g.LEAK_DAMAGE, "core HP decreased by leak damage")
+	_check(g.core_node.hp == hp_before - EnemyDBScript.core_damage("grunt"), "core HP decreased by leak damage")
 	_check(g.total_kills == 0, "no kills with no tower")
 	g.queue_free()
 
@@ -118,7 +127,7 @@ func test_archer_kill_economy() -> void:
 		steps += 1
 	_check(g.total_kills >= 1, "archer killed at least one enemy")
 	_check(g.total_leaks == 0, "no leak when the archer kills the enemy")
-	_check(g.gold == gold_before - TowerDBScript.build_cost("archer") + g.KILL_REWARD, "gold: -build cost then +kill reward")
+	_check(g.gold == gold_before - TowerDBScript.build_cost("archer") + EnemyDBScript.kill_reward("grunt"), "gold: -build cost then +kill reward")
 	g.queue_free()
 
 
@@ -377,3 +386,180 @@ func test_build_upgrade_sell_refund() -> void:
 	var base_refund: int = g2.sell_tower(t2)
 	_check(base_refund == floori(float(TowerDBScript.build_cost("archer")) * TowerDBScript.refund_fraction("archer")), "un-upgraded sell returns the documented fraction")
 	g2.queue_free()
+
+
+# ---------------------------------------------------------------------------
+# Enemy roster (node 3)
+# ---------------------------------------------------------------------------
+
+func test_enemy_roster_stats() -> void:
+	print("TEST: five enemy roles exist with distinct stats")
+	var types: Array = EnemyDBScript.types()
+	_check(types.size() == 5, "roster has 5 roles")
+	for t in ["grunt", "fast", "armored", "flying", "boss"]:
+		_check(EnemyDBScript.has_type(t), "roster includes '%s'" % t)
+	# Distinct (hp, speed, armor) triples across all five roles.
+	var seen: Dictionary = {}
+	var distinct := true
+	for t in types:
+		var key: String = "%s/%s/%s" % [EnemyDBScript.hp(t), EnemyDBScript.speed(t), EnemyDBScript.armor(t)]
+		if seen.has(key):
+			distinct = false
+		seen[key] = true
+	_check(distinct, "all five roles have distinct (hp, speed, armor) stats")
+	# Role-distinct relationships.
+	_check(EnemyDBScript.hp("fast") < EnemyDBScript.hp("grunt"), "fast has lower HP than grunt")
+	_check(EnemyDBScript.speed("fast") > EnemyDBScript.speed("grunt"), "fast has higher speed than grunt")
+	_check(EnemyDBScript.hp("armored") > EnemyDBScript.hp("grunt"), "armored has higher HP than grunt")
+	_check(EnemyDBScript.armor("armored") > 0.0, "armored has positive armor")
+	_check(EnemyDBScript.is_air("flying"), "flying is air")
+	_check(not EnemyDBScript.is_air("grunt"), "grunt is ground")
+	_check(EnemyDBScript.hp("boss") > 10.0 * EnemyDBScript.hp("grunt"), "boss has very high HP (>10x grunt)")
+	_check(EnemyDBScript.core_damage("boss") > EnemyDBScript.core_damage("grunt"), "boss deals more core damage on leak")
+
+
+func test_setup_role_wiring() -> void:
+	print("TEST: setup_role wires each enemy's stats and flags from EnemyDB")
+	var g = _new_game()
+	for type_id in EnemyDBScript.types():
+		g.spawn_enemy(type_id)
+		var e = g.enemies.back()
+		_check(e.enemy_type == type_id, "%s: enemy_type set" % type_id)
+		_check(e.hp == EnemyDBScript.hp(type_id), "%s: hp matches DB" % type_id)
+		_check(e.speed == EnemyDBScript.speed(type_id), "%s: speed matches DB" % type_id)
+		_check(e.armor == EnemyDBScript.armor(type_id), "%s: armor matches DB" % type_id)
+		_check(e.core_damage == EnemyDBScript.core_damage(type_id), "%s: core_damage matches DB" % type_id)
+		_check(e.kill_reward == EnemyDBScript.kill_reward(type_id), "%s: kill_reward matches DB" % type_id)
+		_check(e.air == EnemyDBScript.is_air(type_id), "%s: air flag matches DB" % type_id)
+	g.queue_free()
+
+
+func test_armored_reduces_damage() -> void:
+	print("TEST: armored enemies take reduced incoming damage")
+	var g = _new_game()
+	var grunt = EnemyScript.new()
+	grunt.setup_role("grunt", g.curve)
+	g.add_child(grunt)
+	var armored = EnemyScript.new()
+	armored.setup_role("armored", g.curve)
+	g.add_child(armored)
+	grunt.take_damage(20.0, 0.0)
+	armored.take_damage(20.0, 0.0)
+	_check(grunt.hp == 10.0, "grunt: 20 dmg, 0 armor -> 10 hp left")
+	_check(armored.hp == 72.0, "armored: 20 dmg, 12 armor -> 8 dmg -> 72 hp left")
+	_check(armored.hp > grunt.hp, "armored lost less health than grunt for the same hit")
+	g.queue_free()
+
+
+func test_flying_ignores_blockers() -> void:
+	print("TEST: flying enemies ignore barracks blockers")
+	var g = _new_game()
+	g.state = g.STATE_PLAYING
+	g.gold = 1000
+	var b = g.place_tower(Vector2i(1, 4), "barracks")
+	_check(b != null, "barracks placed")
+	var fly = g.spawn_enemy("flying")
+	fly.position = b.position
+	var grunt = g.spawn_enemy("grunt")
+	grunt.position = b.position
+	var flying_was_blocked := false
+	var ground_was_blocked := false
+	for i in range(20):
+		g.tick(dt)
+		if is_instance_valid(fly) and fly.blocked:
+			flying_was_blocked = true
+		if is_instance_valid(grunt) and grunt.blocked:
+			ground_was_blocked = true
+	_check(not flying_was_blocked, "flying enemy was never blocked")
+	_check(ground_was_blocked, "ground enemy at the same spot was blocked")
+	g.queue_free()
+
+
+func test_flying_targeting() -> void:
+	print("TEST: only air-capable towers target flying enemies")
+	_check(TowerDBScript.targets_air("archer"), "archer targets air")
+	_check(TowerDBScript.targets_air("mage"), "mage targets air")
+	_check(not TowerDBScript.targets_air("artillery"), "artillery does not target air")
+	_check(not TowerDBScript.targets_air("barracks"), "barracks does not target air")
+	var g = _new_game()
+	g.state = g.STATE_PLAYING
+	g.gold = 1000
+	var archer = g.place_tower(Vector2i(3, 2), "archer")
+	var art = g.place_tower(Vector2i(4, 2), "artillery")
+	_check(archer != null and art != null, "archer and artillery placed")
+	var fly = g.spawn_enemy("flying")
+	fly.position = archer.position + Vector2(10, 0)  # in range of both towers
+	_check(g._acquire_target(art) == null, "artillery cannot acquire a flying target")
+	_check(g._acquire_target(archer) == fly, "archer acquires the flying target")
+	g.queue_free()
+
+
+func test_flying_splash_filter() -> void:
+	print("TEST: splash damage skips flying enemies for non-air towers")
+	var g = _new_game()
+	g.state = g.STATE_PLAYING
+	g.gold = 1000
+	var mage = g.place_tower(Vector2i(3, 2), "mage")
+	_check(mage != null, "mage placed")
+	var fly = g.spawn_enemy("flying")
+	fly.max_hp = 1000.0
+	fly.hp = 1000.0
+	fly.position = mage.position
+	var grunt = g.spawn_enemy("grunt")
+	grunt.max_hp = 1000.0
+	grunt.hp = 1000.0
+	grunt.position = mage.position + Vector2(5, 0)
+	# Air-capable splash (mage): hits both.
+	var fly_before: float = fly.hp
+	var grunt_before: float = grunt.hp
+	g._apply_hit(fly, mage.position, 30.0, 1.0, 55.0, 0.0, 0.0, true)
+	_check(fly.hp < fly_before, "mage splash hit the flying enemy")
+	_check(grunt.hp < grunt_before, "mage splash hit the ground enemy")
+	# Non-air splash (artillery): skips flying, still hits ground.
+	var fly_before2: float = fly.hp
+	var grunt_before2: float = grunt.hp
+	g._apply_hit(fly, mage.position, 30.0, 0.0, 70.0, 0.0, 0.0, false)
+	_check(fly.hp == fly_before2, "non-air splash skipped the flying enemy")
+	_check(grunt.hp < grunt_before2, "non-air splash hit the ground enemy")
+	g.queue_free()
+
+
+func test_boss_spawns_only_at_milestones() -> void:
+	print("TEST: boss spawns only on milestone waves")
+	var g = _new_game()
+	for w in [1, 2, 3, 4, 6, 7, 8, 9]:
+		var q: Array = g._compose_wave(w)
+		_check(not q.has("boss"), "wave %d has no boss" % w)
+	for w in [5, 10, 15, 20]:
+		var q: Array = g._compose_wave(w)
+		_check(q.has("boss"), "wave %d has a boss" % w)
+		_check(q[q.size() - 1] == "boss", "wave %d boss spawns last" % w)
+	var q5: Array = g._compose_wave(5)
+	var boss_count := 0
+	for r in q5:
+		if r == "boss":
+			boss_count += 1
+	_check(boss_count == 1, "exactly one boss per milestone wave")
+	g.queue_free()
+
+
+func test_boss_spawns_in_wave() -> void:
+	print("TEST: a boss actually spawns during a milestone wave")
+	var g = _new_game()
+	g.state = g.STATE_PLAYING
+	g.total_waves = 10
+	g.start_wave(5)
+	var boss_seen = null
+	var steps := 0
+	while boss_seen == null and steps < 20000:
+		g.tick(dt)
+		for e in g.enemies:
+			if is_instance_valid(e) and e.enemy_type == "boss":
+				boss_seen = e
+				break
+		steps += 1
+	_check(boss_seen != null, "a boss enemy spawned during wave 5")
+	if boss_seen != null:
+		_check(boss_seen.hp == EnemyDBScript.hp("boss"), "boss spawned with roster HP")
+		_check(boss_seen.air == false, "boss is a ground enemy")
+	g.queue_free()

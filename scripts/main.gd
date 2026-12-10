@@ -57,12 +57,11 @@ const BLOCKER_OFFSETS: Array = [
 var gold: int = 100
 var core_max_hp: int = 20
 
-# --- Enemy tuning
-const ENEMY_SPEED := 60.0
-const ENEMY_HP_BASE := 30.0
-const ENEMY_HP_PER_WAVE := 8.0
-const KILL_REWARD := 10
-const LEAK_DAMAGE := 1
+# --- Enemy roster / wave composition
+# Stats live in EnemyDB (scripts/enemy_db.gd). These control how the roster is
+# deployed across a run: which roles appear as waves escalate, and on which
+# waves a boss shows up (a boss spawns last in those waves).
+const WAVE_MILESTONE_EVERY := 5
 
 # --- Wave tuning
 const SPAWN_INTERVAL := 0.8
@@ -100,7 +99,7 @@ var total_kills: int = 0
 var total_leaks: int = 0
 var waves_completed: int = 0
 
-var _pending_spawns: int = 0
+var _spawn_queue: Array = []
 var _spawn_timer: float = 0.0
 var _wave_active: bool = false
 
@@ -214,26 +213,47 @@ func tick(delta: float) -> void:
 func _update_spawning(delta: float) -> void:
 	if not _wave_active:
 		return
-	if _pending_spawns <= 0:
+	if _spawn_queue.is_empty():
 		return
 	_spawn_timer -= delta
 	if _spawn_timer <= 0.0:
-		spawn_enemy()
-		_pending_spawns -= 1
+		var type_id: String = _spawn_queue.pop_front()
+		spawn_enemy(type_id)
 		_spawn_timer = SPAWN_INTERVAL
 
 
-func _enemy_hp_for_wave(w: int) -> float:
-	return ENEMY_HP_BASE + ENEMY_HP_PER_WAVE * float(max(w - 1, 0))
+## Deterministic role pick for the i-th spawn of wave `w`. Fast enemies appear
+## from wave 3, armored from wave 5, flying from wave 7; everything else grunt.
+func _pick_enemy_type(w: int, i: int) -> String:
+	if w >= 7 and i % 4 == 3:
+		return "flying"
+	if w >= 5 and i % 3 == 2:
+		return "armored"
+	if w >= 3 and i % 3 == 1:
+		return "fast"
+	return "grunt"
 
 
-func spawn_enemy() -> void:
+## Ordered list of roles to spawn in wave `w`. On milestone waves a boss is
+## appended last.
+func _compose_wave(w: int) -> Array:
+	var q: Array = []
+	var count := ENEMIES_PER_WAVE_BASE + w
+	for i in range(count):
+		q.append(_pick_enemy_type(w, i))
+	if w % WAVE_MILESTONE_EVERY == 0:
+		q.append("boss")
+	return q
+
+
+func spawn_enemy(type_id: String = "grunt") -> Enemy:
 	var e: Enemy = EnemyScript.new()
 	e.name = "Enemy"
-	e.setup(curve, ENEMY_SPEED, _enemy_hp_for_wave(wave))
+	e.setup_role(type_id, curve)
 	add_child(e)
 	enemies.append(e)
 	enemy_spawned.emit()
+	return e
 
 
 func _reset_blocked() -> void:
@@ -260,7 +280,7 @@ func _update_enemies(delta: float) -> void:
 
 func _leak_enemy(e: Enemy) -> void:
 	total_leaks += 1
-	core_node.take_damage(LEAK_DAMAGE)
+	core_node.take_damage(e.core_damage)
 	enemy_leaked.emit()
 
 
@@ -303,10 +323,13 @@ func _update_ranged_towers(delta: float) -> void:
 
 
 func _acquire_target(t: Tower) -> Enemy:
+	var can_air: bool = TowerDB.targets_air(t.type_id)
 	var best: Enemy = null
 	var best_d: float = INF
 	for e in enemies:
 		if not is_instance_valid(e) or not e.alive:
+			continue
+		if e.air and not can_air:
 			continue
 		var d: float = e.position.distance_to(t.position)
 		if d <= t.range and d < best_d:
@@ -328,8 +351,9 @@ func _fire(t: Tower, target: Enemy) -> void:
 	var splash: float = t.splash_radius
 	var slowp: float = t.slow_pct
 	var slowd: float = t.slow_duration
+	var can_air: bool = TowerDB.targets_air(t.type_id)
 	proj.on_impact = func(pos: Vector2) -> void:
-		_apply_hit(target_ref, pos, dmg, pierce, splash, slowp, slowd)
+		_apply_hit(target_ref, pos, dmg, pierce, splash, slowp, slowd, can_air)
 	add_child(proj)
 	projectiles.append(proj)
 	tower_fired.emit()
@@ -349,14 +373,17 @@ func _update_projectiles(delta: float) -> void:
 ## Resolve a hit at `center`. Single-target when splash_radius <= 0 (only the
 ## projectile's target); otherwise every alive enemy within the radius takes
 ## damage and is slowed. Registers kills (gold + counters) for lethal hits.
-func _apply_hit(target: Enemy, center: Vector2, damage: float, pierce: float, splash_radius: float, slow_pct: float, slow_duration: float) -> void:
+func _apply_hit(target: Enemy, center: Vector2, damage: float, pierce: float, splash_radius: float, slow_pct: float, slow_duration: float, can_hit_air: bool = true) -> void:
 	var hit_targets: Array = []
 	if splash_radius <= 0.0:
 		if target != null and is_instance_valid(target) and target.alive:
-			hit_targets.append(target)
+			if not target.air or can_hit_air:
+				hit_targets.append(target)
 	else:
 		for e in enemies:
 			if not is_instance_valid(e) or not e.alive:
+				continue
+			if e.air and not can_hit_air:
 				continue
 			if e.position.distance_to(center) <= splash_radius:
 				hit_targets.append(e)
@@ -370,8 +397,9 @@ func _apply_hit(target: Enemy, center: Vector2, damage: float, pierce: float, sp
 
 func _register_kill(e: Enemy) -> void:
 	total_kills += 1
-	gold += KILL_REWARD
-	enemy_killed.emit(KILL_REWARD, e.travelled)
+	var reward: int = e.kill_reward
+	gold += reward
+	enemy_killed.emit(reward, e.travelled)
 
 
 # ---------------------------------------------------------------------------
@@ -380,7 +408,7 @@ func _register_kill(e: Enemy) -> void:
 
 func start_wave(w: int) -> void:
 	wave = w
-	_pending_spawns = ENEMIES_PER_WAVE_BASE + w
+	_spawn_queue = _compose_wave(w)
 	_spawn_timer = 0.5
 	_wave_active = true
 	state = STATE_PLAYING
@@ -390,7 +418,7 @@ func start_wave(w: int) -> void:
 func _check_wave_completion() -> void:
 	if not _wave_active:
 		return
-	if _pending_spawns > 0:
+	if not _spawn_queue.is_empty():
 		return
 	if not enemies.is_empty():
 		return

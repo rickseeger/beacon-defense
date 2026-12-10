@@ -71,6 +71,8 @@ func _find_target(enemies: Array) -> Enemy:
 	for e in enemies:
 		if not is_instance_valid(e) or not e.alive:
 			continue
+		if e.air:
+			continue
 		if e.blocked:
 			continue
 		var d: float = e.position.distance_to(global_position)
