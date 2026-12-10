@@ -1,12 +1,13 @@
 extends SceneTree
 
-## G29 headless wave simulation.
+## G29 Beacon Defense — headless wave simulation.
 ## Run: godot --headless --path . --script res://tools/headless_sim.gd -- --waves 20 --towers auto
-## Runs N waves with no display, auto-placing and upgrading towers, and logs
-## wave number, core HP, and gold over time. Set --towers none to watch the
-## core get destroyed (game-over path).
+## Runs N waves with no display, auto-placing a mix of the four tower types and
+## upgrading them through three tiers, logging wave number, core HP, and gold.
+## Set --towers none to watch the core get destroyed (game-over path).
 
 const MainScript := preload("res://scripts/main.gd")
+const TowerDBScript := preload("res://scripts/tower_db.gd")
 
 var game: Node
 var dt: float = 0.05
@@ -40,7 +41,7 @@ func _run() -> void:
 
 	game.total_waves = total_waves
 	game.state = game.STATE_PLAYING
-	game.gold = 100 if auto else 0
+	game.gold = 200 if auto else 0
 
 	game.wave_started.connect(_on_wave_started)
 	game.wave_completed.connect(_on_wave_completed)
@@ -58,6 +59,7 @@ func _run() -> void:
 		Vector2i(15, 6), Vector2i(18, 6),
 		Vector2i(15, 10), Vector2i(18, 10), Vector2i(20, 10),
 	]
+	var type_cycle: Array = ["archer", "mage", "artillery", "barracks"]
 	var next_cell := 0
 
 	game.start_wave(1)
@@ -67,11 +69,14 @@ func _run() -> void:
 		game.tick(dt)
 
 		if auto:
-			while next_cell < auto_cells.size() and game.gold >= game.TOWER_COST:
-				game.place_tower(auto_cells[next_cell])
+			while next_cell < auto_cells.size():
+				var type_id: String = type_cycle[next_cell % type_cycle.size()]
+				var t = game.place_tower(auto_cells[next_cell], type_id)
+				if t == null:
+					break
 				next_cell += 1
 			for t in game.towers:
-				if t.level < 2 and game.gold >= game.UPGRADE_COST:
+				while t.level < TowerDBScript.max_level(t.type_id) and game.gold >= TowerDBScript.upgrade_cost(t.type_id, t.level):
 					game.upgrade_tower(t)
 
 		steps += 1
@@ -103,7 +108,7 @@ func _on_spawn() -> void:
 
 func _on_fire() -> void:
 	if verbose:
-		print("  SHOOT  arrows=%d" % game.projectiles.size())
+		print("  SHOOT  projectiles=%d" % game.projectiles.size())
 
 
 func _on_kill(_gold: int, travelled: float) -> void:

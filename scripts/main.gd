@@ -1,19 +1,23 @@
 extends Node2D
 
-## G29 Tower Defense — game controller.
+## G29 Beacon Defense — game controller.
 ##
 ## One fixed winding path (explicit polyline -> baked curve), one enemy type,
-## one tower type (archer) that the player places on a grid and can upgrade
-## once, gold earned per kill, and a crystal core that loses HP when an enemy
-## reaches the end. The run ends when the core hits zero.
+## four tower types (archer, mage, artillery, barracks) that the player places
+## on a grid, upgrades through three tiers, and can sell for a fixed refund
+## fraction. Gold is earned per kill; a crystal core loses HP when an enemy
+## reaches the end; the run ends when the core hits zero.
 ##
-## Simulation is driven by tick(delta), so both the interactive desktop run
-## (_process -> tick) and the deterministic headless tests/sim (manual tick)
-## share one code path.
+## Tower stats, costs, and refunds live in TowerDB (scripts/tower_db.gd) so the
+## balance harness can tune them without touching simulation code.
+##
+## Simulation is driven by tick(delta); the interactive desktop run (_process ->
+## tick) and the deterministic headless tests/sim (manual tick) share one path.
 
 const EnemyScript := preload("res://scripts/enemy.gd")
 const TowerScript := preload("res://scripts/tower.gd")
-const ArrowScript := preload("res://scripts/projectile.gd")
+const ProjectileScript := preload("res://scripts/projectile.gd")
+const BlockerScript := preload("res://scripts/blocker.gd")
 const CoreScript := preload("res://scripts/core.gd")
 
 # --- Fixed winding path (polyline). Spawn is off-screen left; core is bottom-right.
@@ -40,19 +44,18 @@ const GRID_COLS := 24
 const GRID_ROWS := 14
 const FIELD_SIZE := Vector2(960.0, 540.0)
 
+# Offsets (local, from the barracks tower) where blockers rally. They stack
+# near the tower so they sit on the path when the barracks is placed beside it.
+const BLOCKER_OFFSETS: Array = [
+	Vector2(0.0, 0.0),
+	Vector2(-18.0, 0.0),
+	Vector2(18.0, 0.0),
+	Vector2(0.0, -18.0),
+]
+
 # --- Economy / core
 var gold: int = 100
 var core_max_hp: int = 20
-
-# --- Tower tuning
-const TOWER_COST := 50
-const UPGRADE_COST := 40
-const TOWER_RANGE := 130.0
-const TOWER_DAMAGE := 20.0
-const TOWER_INTERVAL := 0.6
-const TOWER_RANGE_L2 := 160.0
-const TOWER_DAMAGE_L2 := 40.0
-const TOWER_INTERVAL_L2 := 0.45
 
 # --- Enemy tuning
 const ENEMY_SPEED := 60.0
@@ -103,6 +106,9 @@ var _wave_active: bool = false
 
 var grid_occupied: Dictionary = {}
 
+# Currently selected tower type for interactive placement (1..4 keys).
+var selected_type: String = "archer"
+
 var hud: Label
 
 
@@ -111,7 +117,6 @@ func _ready() -> void:
 	curve.bake_interval = 8.0
 	for p in PATH_POINTS:
 		curve.add_point(p)
-	# force a bake so get_baked_length() is stable
 	curve.get_baked_length()
 
 	path_node = Path2D.new()
@@ -142,7 +147,6 @@ func _ready() -> void:
 
 
 func _draw() -> void:
-	# Draw the winding path as a visible line (placeholder art).
 	if curve == null:
 		return
 	var pts := curve.get_baked_points()
@@ -150,7 +154,6 @@ func _draw() -> void:
 		return
 	draw_polyline(pts, Color(0.35, 0.33, 0.30), 9.0, true)
 	draw_polyline(pts, Color(0.92, 0.92, 0.86), 5.0, true)
-	# spawn marker
 	draw_circle(curve.sample_baked(0.0), 10.0, Color(0.2, 0.9, 0.3))
 
 
@@ -166,12 +169,29 @@ func _process(delta: float) -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if state != STATE_PLAYING and state != STATE_READY:
 		return
-	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+	if event is InputEventKey and event.pressed:
+		var idx := _key_to_type_index(event)
+		if idx >= 0:
+			selected_type = TowerDB.types()[idx]
+			return
+	if event is InputEventMouseButton and event.pressed:
 		var cell := _screen_to_cell(event.position)
-		if grid_occupied.has(cell):
-			upgrade_tower(grid_occupied[cell])
-		else:
-			place_tower(cell)
+		if event.button_index == MOUSE_BUTTON_LEFT:
+			if grid_occupied.has(cell):
+				upgrade_tower(grid_occupied[cell])
+			else:
+				place_tower(cell, selected_type)
+		elif event.button_index == MOUSE_BUTTON_RIGHT:
+			if grid_occupied.has(cell):
+				sell_tower(grid_occupied[cell])
+
+
+func _key_to_type_index(event: InputEventKey) -> int:
+	var keys: Array = [KEY_1, KEY_2, KEY_3, KEY_4]
+	for i in range(keys.size()):
+		if event.keycode == keys[i]:
+			return i
+	return -1
 
 
 # ---------------------------------------------------------------------------
@@ -182,8 +202,10 @@ func tick(delta: float) -> void:
 	if state != STATE_PLAYING:
 		return
 	_update_spawning(delta)
+	_reset_blocked()
+	_update_barracks(delta)
 	_update_enemies(delta)
-	_update_towers(delta)
+	_update_ranged_towers(delta)
 	_update_projectiles(delta)
 	_check_wave_completion()
 	_update_hud()
@@ -214,6 +236,12 @@ func spawn_enemy() -> void:
 	enemy_spawned.emit()
 
 
+func _reset_blocked() -> void:
+	for e in enemies:
+		if is_instance_valid(e):
+			e.blocked = false
+
+
 func _update_enemies(delta: float) -> void:
 	var to_remove: Array = []
 	for e in enemies:
@@ -236,8 +264,34 @@ func _leak_enemy(e: Enemy) -> void:
 	enemy_leaked.emit()
 
 
-func _update_towers(delta: float) -> void:
+func _update_barracks(delta: float) -> void:
 	for t in towers:
+		if t.type_id != "barracks":
+			continue
+		_ensure_blockers(t)
+		for b in t.blockers:
+			if not is_instance_valid(b):
+				continue
+			var engaged: Enemy = b.update(delta, enemies)
+			if engaged != null and not engaged.alive:
+				_register_kill(engaged)
+
+
+func _ensure_blockers(t: Tower) -> void:
+	while t.blockers.size() < t.block_count:
+		var b: Blocker = BlockerScript.new()
+		b.name = "Blocker"
+		b.setup(t.blocker_hp, t.blocker_damage, t.blocker_attack_interval, t.block_radius)
+		var off: Vector2 = BLOCKER_OFFSETS[t.blockers.size() % BLOCKER_OFFSETS.size()]
+		b.position = t.position + off
+		add_child(b)
+		t.blockers.append(b)
+
+
+func _update_ranged_towers(delta: float) -> void:
+	for t in towers:
+		if t.type_id == "barracks":
+			continue
 		t.cooldown -= delta
 		if t.cooldown <= 0.0:
 			var target: Enemy = _acquire_target(t)
@@ -248,7 +302,7 @@ func _update_towers(delta: float) -> void:
 				t.cooldown = 0.05
 
 
-func _acquire_target(t: ArcherTower) -> Enemy:
+func _acquire_target(t: Tower) -> Enemy:
 	var best: Enemy = null
 	var best_d: float = INF
 	for e in enemies:
@@ -261,24 +315,30 @@ func _acquire_target(t: ArcherTower) -> Enemy:
 	return best
 
 
-func _fire(t: ArcherTower, target: Enemy) -> void:
-	var arrow: Arrow = ArrowScript.new()
-	arrow.name = "Arrow"
-	arrow.target = target
-	arrow.damage = t.damage
-	arrow.position = t.position
-	add_child(arrow)
-	projectiles.append(arrow)
+func _fire(t: Tower, target: Enemy) -> void:
+	var proj: Projectile = ProjectileScript.new()
+	proj.name = "Projectile"
+	proj.target = target
+	proj.position = t.position
+	# Capture this shot's payload so the projectile's on-impact callback resolves
+	# the correct damage/splash/pierce/slow even after the tower upgrades.
+	var target_ref: Enemy = target
+	var dmg: float = t.damage
+	var pierce: float = t.armor_pierce
+	var splash: float = t.splash_radius
+	var slowp: float = t.slow_pct
+	var slowd: float = t.slow_duration
+	proj.on_impact = func(pos: Vector2) -> void:
+		_apply_hit(target_ref, pos, dmg, pierce, splash, slowp, slowd)
+	add_child(proj)
+	projectiles.append(proj)
 	tower_fired.emit()
 
 
 func _update_projectiles(delta: float) -> void:
 	var to_remove: Array = []
 	for p in projectiles:
-		var done: bool = p.advance(delta)
-		if done:
-			if p.did_kill:
-				_on_enemy_killed(p)
+		if p.advance(delta):
 			to_remove.append(p)
 	for p in to_remove:
 		projectiles.erase(p)
@@ -286,11 +346,32 @@ func _update_projectiles(delta: float) -> void:
 			p.free()
 
 
-func _on_enemy_killed(p: Arrow) -> void:
+## Resolve a hit at `center`. Single-target when splash_radius <= 0 (only the
+## projectile's target); otherwise every alive enemy within the radius takes
+## damage and is slowed. Registers kills (gold + counters) for lethal hits.
+func _apply_hit(target: Enemy, center: Vector2, damage: float, pierce: float, splash_radius: float, slow_pct: float, slow_duration: float) -> void:
+	var hit_targets: Array = []
+	if splash_radius <= 0.0:
+		if target != null and is_instance_valid(target) and target.alive:
+			hit_targets.append(target)
+	else:
+		for e in enemies:
+			if not is_instance_valid(e) or not e.alive:
+				continue
+			if e.position.distance_to(center) <= splash_radius:
+				hit_targets.append(e)
+	for e in hit_targets:
+		var lethal: bool = e.take_damage(damage, pierce)
+		if slow_pct > 0.0:
+			e.apply_slow(slow_pct, slow_duration)
+		if lethal:
+			_register_kill(e)
+
+
+func _register_kill(e: Enemy) -> void:
 	total_kills += 1
 	gold += KILL_REWARD
-	var travelled: float = p.target.travelled if (p.target != null and is_instance_valid(p.target)) else -1.0
-	enemy_killed.emit(KILL_REWARD, travelled)
+	enemy_killed.emit(KILL_REWARD, e.travelled)
 
 
 # ---------------------------------------------------------------------------
@@ -340,37 +421,62 @@ func _pos_in_field(pos: Vector2) -> bool:
 	return pos.x >= 0.0 and pos.x <= FIELD_SIZE.x and pos.y >= 0.0 and pos.y <= FIELD_SIZE.y
 
 
-func place_tower(cell: Vector2i) -> ArcherTower:
+func place_tower(cell: Vector2i, type_id: String = "archer") -> Tower:
 	if state == STATE_GAME_OVER or state == STATE_VICTORY:
 		return null
-	if gold < TOWER_COST:
+	if not TowerDB.has_type(type_id):
+		return null
+	var cost: int = TowerDB.build_cost(type_id)
+	if gold < cost:
 		return null
 	if grid_occupied.has(cell):
 		return null
 	var pos := cell_center(cell)
 	if not _pos_in_field(pos):
 		return null
-	var t: ArcherTower = TowerScript.new()
+	var t: Tower = TowerScript.new()
 	t.name = "Tower"
-	t.setup(TOWER_RANGE, TOWER_DAMAGE, TOWER_INTERVAL)
+	t.setup(type_id)
 	t.position = pos
 	add_child(t)
 	towers.append(t)
 	grid_occupied[cell] = t
-	gold -= TOWER_COST
+	gold -= cost
+	if type_id == "barracks":
+		_ensure_blockers(t)
 	return t
 
 
-func upgrade_tower(t: ArcherTower) -> bool:
-	if t == null or t.level >= 2:
+func upgrade_tower(t: Tower) -> bool:
+	if t == null:
 		return false
-	if gold < UPGRADE_COST:
+	if t.level >= TowerDB.max_level(t.type_id):
 		return false
-	gold -= UPGRADE_COST
-	t.level = 2
-	t.setup(TOWER_RANGE_L2, TOWER_DAMAGE_L2, TOWER_INTERVAL_L2)
-	t.queue_redraw()
+	var cost: int = TowerDB.upgrade_cost(t.type_id, t.level)
+	if gold < cost:
+		return false
+	gold -= cost
+	t.apply_upgrade(t.level + 1, cost)
 	return true
+
+
+## Sell a tower, returning the gold refunded (0 on failure).
+func sell_tower(t: Tower) -> int:
+	if t == null:
+		return 0
+	var refund: int = t.sell_refund()
+	for cell in grid_occupied.keys():
+		if grid_occupied[cell] == t:
+			grid_occupied.erase(cell)
+			break
+	towers.erase(t)
+	for b in t.blockers:
+		if is_instance_valid(b):
+			b.queue_free()
+	t.blockers.clear()
+	gold += refund
+	t.queue_free()
+	return refund
 
 
 # ---------------------------------------------------------------------------
@@ -386,6 +492,7 @@ func _screen_to_cell(pos: Vector2) -> Vector2i:
 func _update_hud() -> void:
 	if hud == null:
 		return
-	hud.text = "Wave %d/%d   Gold %d   Core %d/%d   Kills %d   Leaks %d" % [
-		wave, total_waves, gold, core_node.hp, core_node.max_hp, total_kills, total_leaks
+	hud.text = "Wave %d/%d   Gold %d   Core %d/%d   Kills %d   Leaks %d   Towers %d   [%s]" % [
+		wave, total_waves, gold, core_node.hp, core_node.max_hp, total_kills, total_leaks,
+		towers.size(), selected_type
 	]

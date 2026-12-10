@@ -1,7 +1,8 @@
 extends SceneTree
 
 ## Renders the main scene off a real (software-GL) display and saves a PNG, so
-## we can verify the desktop build actually draws without a vision model.
+## we can verify the desktop build actually draws (all four tower types + a
+## barracks blocker) without a vision model.
 ## Run under xvfb (non-headless): xvfb-run -a godot --path . --script res://tools/screenshot.gd
 
 var frames := 0
@@ -17,10 +18,11 @@ func _process(_delta: float) -> bool:
 		root.add_child(scene)
 		scene.manual_step = true  # freeze simulation so the shot is deterministic
 		scene.gold = 1000
-		scene.place_tower(Vector2i(3, 2))
-		scene.place_tower(Vector2i(9, 6))
-		scene.place_tower(Vector2i(15, 2))
-		scene.place_tower(Vector2i(18, 10))
+		scene.place_tower(Vector2i(3, 2), "archer")
+		scene.place_tower(Vector2i(9, 6), "mage")
+		scene.place_tower(Vector2i(15, 2), "artillery")
+		scene.place_tower(Vector2i(1, 4), "barracks")
+		scene.upgrade_tower(scene.towers[0])
 		scene.upgrade_tower(scene.towers[0])
 		# Place a few enemies at fixed points along the path (placeholder red circles).
 		var enemy_script: GDScript = preload("res://scripts/enemy.gd")

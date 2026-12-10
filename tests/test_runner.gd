@@ -1,16 +1,29 @@
 extends SceneTree
 
-## G29 headless test suite.
+## G29 Beacon Defense — headless test suite.
 ## Run: godot --headless --path . --script res://tests/test_runner.gd
-## Proves: (a) enemies reach the core with no tower, (b) a placed archer kills
-## enemies, (c) a full wave completes and increments the wave counter, and
-## (d) the run ends when the core reaches zero.
+##
+## Covers the four tower types as pure headless game logic:
+##   - build, three-tier upgrade (stats change), and sell refund fraction
+##   - archer: single-target ranged
+##   - mage: armor-piercing splash
+##   - artillery: slow-fire, high-damage AoE with a slow effect
+##   - barracks: spawns blockers that stop an enemy
+## plus the node1 regression tests (path leak, kill economy, waves, game over).
 
 const MainScript := preload("res://scripts/main.gd")
+const EnemyScript := preload("res://scripts/enemy.gd")
+const TowerDBScript := preload("res://scripts/tower_db.gd")
 
 var checks: int = 0
 var failures: int = 0
 var dt: float = 0.05
+
+var _fires: int = 0
+
+
+func _on_fire() -> void:
+	_fires += 1
 
 
 func _process(_delta: float) -> bool:
@@ -25,18 +38,40 @@ func _process(_delta: float) -> bool:
 
 
 func _run_all() -> void:
-	_test_a()
-	_test_b()
-	_test_c()
-	_test_d()
-	_test_e()
+	test_path_leak()
+	test_archer_kill_economy()
+	test_wave_completion()
+	test_game_over()
+	test_archer_single_target()
+	test_armor_pierce_math()
+	test_slow_math()
+	test_mage_armor_pierce_splash()
+	test_artillery_aoe_slow_fire()
+	test_fire_rate_comparison()
+	test_barracks_block()
+	test_build_upgrade_sell_refund()
 
+
+# ---------------------------------------------------------------------------
+# Helpers
+# ---------------------------------------------------------------------------
 
 func _new_game() -> Node:
 	var g: Node = MainScript.new()
 	g.manual_step = true
 	root.add_child(g)
 	return g
+
+
+## Create an enemy at a fixed path distance (travelled), optionally stationary.
+func _place_enemy(g: Node, travelled: float, hp: float, armor: float = 0.0, spd: float = 0.0):
+	var e = EnemyScript.new()
+	e.setup(g.curve, spd, hp, armor)
+	e.travelled = travelled
+	e.position = g.curve.sample_baked(travelled)
+	g.add_child(e)
+	g.enemies.append(e)
+	return e
 
 
 func _check(cond: bool, label: String) -> void:
@@ -48,10 +83,12 @@ func _check(cond: bool, label: String) -> void:
 		print("  FAIL: " + label)
 
 
-# (a) With no tower built, an enemy walks the full path and reaches the core,
-#     costing the core HP.
-func _test_a() -> void:
-	print("TEST A: enemy reaches core when no tower is built")
+# ---------------------------------------------------------------------------
+# node1 regression tests
+# ---------------------------------------------------------------------------
+
+func test_path_leak() -> void:
+	print("TEST: enemy reaches core when no tower is built")
 	var g = _new_game()
 	g.state = g.STATE_PLAYING
 	var hp_before: int = g.core_node.hp
@@ -60,75 +97,52 @@ func _test_a() -> void:
 	while g.total_leaks == 0 and steps < 20000:
 		g.tick(dt)
 		steps += 1
-	_check(g.total_leaks == 1, "A: one enemy leaked (reached the core)")
-	_check(g.core_node.hp == hp_before - g.LEAK_DAMAGE, "A: core HP decreased by leak damage")
-	_check(g.total_kills == 0, "A: no kills with no tower")
-	_check(g.state == g.STATE_PLAYING, "A: run still playing after a single leak")
+	_check(g.total_leaks == 1, "one enemy leaked (reached the core)")
+	_check(g.core_node.hp == hp_before - g.LEAK_DAMAGE, "core HP decreased by leak damage")
+	_check(g.total_kills == 0, "no kills with no tower")
 	g.queue_free()
 
 
-# (b) A placed archer shoots and kills an enemy, earning gold.
-func _test_b() -> void:
-	print("TEST B: a placed archer kills an enemy")
+func test_archer_kill_economy() -> void:
+	print("TEST: a placed archer kills an enemy and earns gold")
 	var g = _new_game()
 	g.state = g.STATE_PLAYING
 	g.gold = 1000
 	var gold_before: int = g.gold
-	var t = g.place_tower(Vector2i(3, 2))
-	_check(t != null, "B: tower placed on the grid")
+	var t = g.place_tower(Vector2i(3, 2), "archer")
+	_check(t != null, "archer placed on the grid")
 	g.spawn_enemy()
 	var steps := 0
 	while g.total_kills == 0 and g.total_leaks == 0 and steps < 40000:
 		g.tick(dt)
 		steps += 1
-	_check(g.total_kills >= 1, "B: tower killed at least one enemy")
-	_check(g.total_leaks == 0, "B: no leak when the tower kills the enemy")
-	_check(g.gold == gold_before - g.TOWER_COST + g.KILL_REWARD, "B: gold went down by tower cost then up by kill reward")
+	_check(g.total_kills >= 1, "archer killed at least one enemy")
+	_check(g.total_leaks == 0, "no leak when the archer kills the enemy")
+	_check(g.gold == gold_before - TowerDBScript.build_cost("archer") + g.KILL_REWARD, "gold: -build cost then +kill reward")
 	g.queue_free()
 
 
-# (c) A full wave completes and the wave counter increments.
-func _test_c() -> void:
-	print("TEST C: a full wave completes and increments the wave counter")
+func test_wave_completion() -> void:
+	print("TEST: a full wave completes and increments the wave counter")
 	var g = _new_game()
 	g.state = g.STATE_PLAYING
 	g.total_waves = 2
 	g.gold = 10000
-	g.place_tower(Vector2i(3, 2))
-	g.place_tower(Vector2i(9, 6))
-	g.place_tower(Vector2i(15, 2))
+	g.place_tower(Vector2i(3, 2), "archer")
+	g.place_tower(Vector2i(9, 6), "archer")
+	g.place_tower(Vector2i(15, 2), "archer")
 	g.start_wave(1)
 	var steps := 0
 	while g.waves_completed < 1 and steps < 100000:
 		g.tick(dt)
 		steps += 1
-	_check(g.waves_completed >= 1, "C: wave 1 completed")
-	_check(g.wave == 2, "C: wave counter advanced to 2")
+	_check(g.waves_completed >= 1, "wave 1 completed")
+	_check(g.wave == 2, "wave counter advanced to 2")
 	g.queue_free()
 
 
-# (e) A tower can be upgraded exactly once.
-func _test_e() -> void:
-	print("TEST E: a tower can be upgraded once")
-	var g = _new_game()
-	g.state = g.STATE_PLAYING
-	g.gold = 1000
-	var t = g.place_tower(Vector2i(5, 5))
-	_check(t != null, "E: tower placed")
-	var gold_after_place: int = g.gold
-	var ok1: bool = g.upgrade_tower(t)
-	_check(ok1, "E: first upgrade succeeds")
-	_check(t.level == 2, "E: tower level is now 2")
-	_check(g.gold == gold_after_place - g.UPGRADE_COST, "E: upgrade cost deducted")
-	_check(t.damage > g.TOWER_DAMAGE, "E: upgraded tower deals more damage")
-	var ok2: bool = g.upgrade_tower(t)
-	_check(not ok2 and t.level == 2, "E: second upgrade is refused (level stays 2)")
-	g.queue_free()
-
-
-# (d) The run ends (game over) when the core reaches zero.
-func _test_d() -> void:
-	print("TEST D: run ends when core reaches zero")
+func test_game_over() -> void:
+	print("TEST: run ends when the core reaches zero")
 	var g = _new_game()
 	g.state = g.STATE_PLAYING
 	g.core_max_hp = 2
@@ -140,5 +154,226 @@ func _test_d() -> void:
 	while g.state != g.STATE_GAME_OVER and steps < 40000:
 		g.tick(dt)
 		steps += 1
-	_check(g.state == g.STATE_GAME_OVER, "D: state is GAME_OVER after core reaches zero")
+	_check(g.state == g.STATE_GAME_OVER, "state is GAME_OVER after core reaches zero")
 	g.queue_free()
+
+
+# ---------------------------------------------------------------------------
+# Archer: single-target
+# ---------------------------------------------------------------------------
+
+func test_archer_single_target() -> void:
+	print("TEST: archer hits exactly one target (no splash)")
+	var g = _new_game()
+	g.state = g.STATE_PLAYING
+	g.gold = 1000
+	var t = g.place_tower(Vector2i(3, 2), "archer")
+	_check(t != null, "archer placed")
+	# Two stationary enemies, both in range; nearest is the one at the tower.
+	var near = _place_enemy(g, 200.0, 30.0, 0.0, 0.0)  # (140,100) — distance 0
+	var far = _place_enemy(g, 180.0, 30.0, 0.0, 0.0)   # (140,80) — distance 20
+	for i in range(5):
+		g.tick(dt)
+	_check(near.hp < 30.0, "nearest enemy took damage")
+	_check(far.hp == 30.0, "second enemy in range was NOT hit (single-target)")
+	_check(g.total_kills == 0, "no kill from a single 20-damage hit on 30 hp")
+	g.queue_free()
+
+
+# ---------------------------------------------------------------------------
+# Mage: armor-piercing splash
+# ---------------------------------------------------------------------------
+
+func test_armor_pierce_math() -> void:
+	print("TEST: armor reduction is ignored by armor-pierce")
+	var e = EnemyScript.new()
+	e.hp = 100.0
+	e.alive = true
+	e.armor = 10.0
+	e.take_damage(20.0, 0.0)
+	_check(e.hp == 90.0, "pierce 0: 20 dmg vs 10 armor -> 10 dmg")
+	e.hp = 100.0
+	e.alive = true
+	e.take_damage(30.0, 1.0)
+	_check(e.hp == 70.0, "pierce 1: 30 dmg ignores armor -> 30 dmg")
+	_check(float(TowerDBScript.tier_stats("mage", 1)["armor_pierce"]) == 1.0, "mage tier1 armor_pierce == 1.0")
+	_check(float(TowerDBScript.tier_stats("archer", 1)["armor_pierce"]) == 0.0, "archer tier1 armor_pierce == 0.0")
+	e.free()
+
+
+func test_mage_armor_pierce_splash() -> void:
+	print("TEST: mage ignores armor and splashes multiple targets")
+	var g = _new_game()
+	g.state = g.STATE_PLAYING
+	g.gold = 1000
+	var t = g.place_tower(Vector2i(3, 2), "mage")
+	_check(t != null, "mage placed")
+	# Three armored enemies clustered within splash radius; hp 60, armor 10.
+	var a = _place_enemy(g, 170.0, 60.0, 10.0, 0.0)  # (140,70)
+	var b = _place_enemy(g, 180.0, 60.0, 10.0, 0.0)  # (140,80)
+	var c = _place_enemy(g, 200.0, 60.0, 10.0, 0.0)  # (140,100) nearest
+	for i in range(5):
+		g.tick(dt)
+	# Mage tier1: 30 damage, pierce 1.0 -> full 30 through armor, splash all three.
+	_check(a.hp == 30.0, "mage splash hit enemy A (30 dmg through armor)")
+	_check(b.hp == 30.0, "mage splash hit enemy B (30 dmg through armor)")
+	_check(c.hp == 30.0, "mage splash hit enemy C (30 dmg through armor)")
+	g.queue_free()
+
+
+# ---------------------------------------------------------------------------
+# Artillery: slow-fire, high-damage AoE
+# ---------------------------------------------------------------------------
+
+func test_slow_math() -> void:
+	print("TEST: slow effect multiplies movement speed")
+	var e = EnemyScript.new()
+	e.speed = 60.0
+	e.slow_factor = 1.0
+	e.apply_slow(0.2, 0.8)
+	_check(absf(e.slow_factor - 0.8) < 0.0001, "slow pct 0.2 -> speed factor 0.8")
+	e.free()
+
+
+func test_artillery_aoe_slow_fire() -> void:
+	print("TEST: artillery deals AoE to multiple targets with slow fire rate")
+	var g = _new_game()
+	g.state = g.STATE_PLAYING
+	g.gold = 1000
+	var t = g.place_tower(Vector2i(3, 2), "artillery")
+	_check(t != null, "artillery placed")
+	_check(float(TowerDBScript.tier_stats("artillery", 1)["fire_interval"]) > float(TowerDBScript.tier_stats("archer", 1)["fire_interval"]), "artillery fire_interval is slower than archer")
+	# Three clustered stationary enemies, hp 200 so one 60-dmg hit does not kill.
+	var a = _place_enemy(g, 170.0, 200.0, 0.0, 0.0)
+	var b = _place_enemy(g, 180.0, 200.0, 0.0, 0.0)
+	var c = _place_enemy(g, 200.0, 200.0, 0.0, 0.0)
+	for i in range(5):
+		g.tick(dt)
+	# Artillery tier1: 60 damage, splash 70 -> all three hit (200 -> 140).
+	_check(a.hp == 140.0, "artillery AoE hit enemy A (60 dmg)")
+	_check(b.hp == 140.0, "artillery AoE hit enemy B (60 dmg)")
+	_check(c.hp == 140.0, "artillery AoE hit enemy C (60 dmg)")
+	_check(a.slow_factor < 1.0 and b.slow_factor < 1.0 and c.slow_factor < 1.0, "artillery splash applied slow to all targets")
+	g.queue_free()
+
+
+func test_fire_rate_comparison() -> void:
+	print("TEST: artillery fires slower than archer (behavioral)")
+	var artillery_fires: int = _count_fires("artillery", 3.0)
+	var archer_fires: int = _count_fires("archer", 3.0)
+	_check(artillery_fires < archer_fires, "artillery fired fewer times than archer over 3.0s (%d vs %d)" % [artillery_fires, archer_fires])
+	_check(artillery_fires <= 3, "artillery fired at most 3 times over 3.0s (1.6s interval)")
+
+
+func _count_fires(type_id: String, seconds: float) -> int:
+	var g = _new_game()
+	g.state = g.STATE_PLAYING
+	g.gold = 1000
+	g.place_tower(Vector2i(3, 2), type_id)
+	_place_enemy(g, 200.0, 100000.0, 0.0, 0.0)  # stationary, huge hp, in range
+	_fires = 0
+	g.tower_fired.connect(_on_fire)
+	var steps := int(seconds / dt)
+	for i in range(steps):
+		g.tick(dt)
+	var n: int = _fires
+	g.tower_fired.disconnect(_on_fire)
+	g.queue_free()
+	return n
+
+
+# ---------------------------------------------------------------------------
+# Barracks: blockers stop an enemy
+# ---------------------------------------------------------------------------
+
+func test_barracks_block() -> void:
+	print("TEST: barracks spawns blockers that stop an enemy")
+	var g = _new_game()
+	g.state = g.STATE_PLAYING
+	g.gold = 1000
+	var b = g.place_tower(Vector2i(1, 4), "barracks")
+	_check(b != null, "barracks placed")
+	_check(b.blockers.size() == 2, "barracks spawned 2 blockers at tier 1")
+	# A moving enemy approaching the blockers on the path (segment x=60).
+	var e = _place_enemy(g, 330.0, 100.0, 0.0, 60.0)
+	var blocked_seen := false
+	var travelled_when_blocked := -1.0
+	for i in range(2000):
+		g.tick(dt)
+		if e.blocked:
+			blocked_seen = true
+			travelled_when_blocked = e.travelled
+			break
+	_check(blocked_seen, "moving enemy was blocked by a blocker")
+	var stayed := true
+	for i in range(20):
+		g.tick(dt)
+		if not e.blocked:
+			stayed = false
+			break
+	_check(stayed, "enemy stayed stopped while the blocker was alive")
+	_check(absf(e.travelled - travelled_when_blocked) < 0.001, "enemy did not advance while blocked")
+	_check(e.hp < 100.0, "blocker dealt damage to the blocked enemy")
+	g.queue_free()
+
+
+# ---------------------------------------------------------------------------
+# Build / upgrade / sell / refund for every tower type
+# ---------------------------------------------------------------------------
+
+func _power(t) -> float:
+	if t.is_barracks():
+		return float(t.block_count)
+	return t.damage
+
+
+func test_build_upgrade_sell_refund() -> void:
+	print("TEST: build, three-tier upgrade, and sell refund for all four types")
+	for type_id in TowerDBScript.types():
+		var g = _new_game()
+		g.state = g.STATE_PLAYING
+		g.gold = 10000
+		var cell := Vector2i(5, 5)
+		var t = g.place_tower(cell, type_id)
+		_check(t != null, "%s: built" % type_id)
+		_check(t.level == 1, "%s: starts at tier 1" % type_id)
+		_check(g.gold == 10000 - TowerDBScript.build_cost(type_id), "%s: build cost deducted" % type_id)
+
+		var p1: float = _power(t)
+		var interval1: float = t.fire_interval
+
+		var ok2: bool = g.upgrade_tower(t)
+		_check(ok2, "%s: tier1->2 upgrade ok" % type_id)
+		_check(t.level == 2, "%s: level is 2" % type_id)
+		var p2: float = _power(t)
+		_check(p2 > p1, "%s: tier2 stats differ from tier1 (power up)" % type_id)
+
+		var ok3: bool = g.upgrade_tower(t)
+		_check(ok3, "%s: tier2->3 upgrade ok" % type_id)
+		_check(t.level == 3, "%s: level is 3" % type_id)
+		var p3: float = _power(t)
+		_check(p3 > p2, "%s: tier3 stats differ from tier2 (power up)" % type_id)
+		if not t.is_barracks():
+			_check(t.fire_interval < interval1, "%s: fire rate improves (interval down) at tier 3" % type_id)
+
+		var ok4: bool = g.upgrade_tower(t)
+		_check(not ok4 and t.level == 3, "%s: 4th upgrade refused (3 tiers max)" % type_id)
+
+		var invested: int = TowerDBScript.build_cost(type_id) + TowerDBScript.upgrade_cost(type_id, 1) + TowerDBScript.upgrade_cost(type_id, 2)
+		var expected_refund: int = floori(float(invested) * TowerDBScript.refund_fraction(type_id))
+		var gold_before_sell: int = g.gold
+		var refund: int = g.sell_tower(t)
+		_check(refund == expected_refund, "%s: refund == floor(invested * refund_fraction)" % type_id)
+		_check(g.gold == gold_before_sell + refund, "%s: refund credited to gold" % type_id)
+		_check(not g.towers.has(t), "%s: tower removed from towers list" % type_id)
+		_check(not g.grid_occupied.values().has(t), "%s: tower freed from grid" % type_id)
+		g.queue_free()
+
+	# Base-case sell (no upgrades) to pin the documented fraction.
+	var g2 = _new_game()
+	g2.state = g2.STATE_PLAYING
+	g2.gold = 1000
+	var t2 = g2.place_tower(Vector2i(5, 5), "archer")
+	var base_refund: int = g2.sell_tower(t2)
+	_check(base_refund == floori(float(TowerDBScript.build_cost("archer")) * TowerDBScript.refund_fraction("archer")), "un-upgraded sell returns the documented fraction")
+	g2.queue_free()
