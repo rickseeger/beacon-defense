@@ -20,11 +20,13 @@ The measure of success is the **"one more wave" pull**.
 
 ## Status
 
-Four tower types and a five-role enemy roster are implemented as pure, headless-tested
-game logic. Towers each have three upgrade tiers and a sell action returning a documented
-refund fraction; enemies have distinct health/armor/speed/core-damage stats and
-role-specific behavior (fast, armored, flying, boss). Rendering is placeholder shapes
-only; real art comes later. The balance harness and the Android build are still ahead.
+Four tower types, a five-role enemy roster, and the full game loop (escalating
+waves, a kill-and-wave-clear gold economy, and a crystal core that ends the run when
+its life reaches zero) are implemented as pure, headless-tested game logic. Towers
+each have three upgrade tiers and a sell action returning a documented refund fraction;
+enemies have distinct health/armor/speed/core-damage stats and role-specific behavior
+(fast, armored, flying, boss). Rendering is placeholder shapes only; real art comes
+later. The balance harness and the Android build are still ahead.
 
 ## The four tower types (game logic)
 
@@ -56,8 +58,28 @@ blockers do not. All stats live in `scripts/enemy_db.gd` so the balance harness 
 them without touching simulation code. Bosses spawn on milestone waves (5, 10, 15, 20…)
 as the last enemy in the wave.
 
+## Waves, economy, and the core (game loop)
+
+The game loop is implemented as pure, headless-tested logic:
+
+- **Escalating waves** — `scripts/wave_db.gd` is the single source of truth. Each wave
+  is a *defined*, deterministic composition: density grows by 2 enemies per wave
+  (wave 1 = 4 enemies), new roles unlock on a fixed schedule (fast at 3, armored at 5,
+  flying at 7), and a boss is appended last every 5 waves. A later wave is measurably
+  denser and stronger (more total HP, more core damage, more distinct roles).
+- **Economy** — gold is earned per kill (each role has a `kill_reward`) and per wave
+  clear (`wave_clear_reward`, escalating with the wave), and spent to build, upgrade,
+  and sell towers (sell returns a documented refund fraction).
+- **Core** — the crystal beacon has limited life; each leaked enemy deals its
+  `core_damage` to it, and the run ends the moment core life reaches zero.
+
+All stats live in the DB scripts so the balance harness can tune them without touching
+simulation code.
+
 ## Run the automated tests (headless, no display)
 
+    # first checkout only — build the global-class cache:
+    godot --headless --path . --import
     godot --headless --path . --script res://tests/test_runner.gd
 
 Tests prove: enemy path leak, kill economy, wave completion, game over, and — for each
@@ -66,7 +88,10 @@ tower's distinguishing mechanic: archer hits exactly one target, mage ignores ar
 splashes, artillery deals slow-fire AoE with a slow effect, and barracks blockers stop
 an advancing enemy. Tests also prove the enemy roster: five distinct roles, armored
 damage reduction, flying enemies ignoring blockers and being hit only by air towers,
-and bosses spawning only on milestone waves.
+and bosses spawning only on milestone waves. Node-4 tests additionally prove the
+game loop: waves escalate in density and strength, wave-clear income credits exactly,
+kill + wave-clear income both land in gold, and the run ends in the exact tick the core
+hits zero.
 
 ## Run the headless wave simulation (no display)
 
@@ -88,6 +113,7 @@ Writes /tmp/g29_shot.png.
     scripts/main.gd          game controller (path, waves, economy, core, placement, combat)
     scripts/tower_db.gd      tower stats/costs/refunds (single source of truth)
     scripts/enemy_db.gd      enemy roster stats (single source of truth)
+    scripts/wave_db.gd      wave composition/escalation + clear reward (source of truth)
     scripts/tower.gd         tower node (data-driven, 4 types, 3 tiers)
     scripts/enemy.gd         enemy (walks path; armor, slow, blocked, contact attack)
     scripts/projectile.gd    projectile (homes, resolves impact via controller)

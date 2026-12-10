@@ -2,11 +2,12 @@ extends Node2D
 
 ## G29 Beacon Defense — game controller.
 ##
-## One fixed winding path (explicit polyline -> baked curve), one enemy type,
-## four tower types (archer, mage, artillery, barracks) that the player places
-## on a grid, upgrades through three tiers, and can sell for a fixed refund
-## fraction. Gold is earned per kill; a crystal core loses HP when an enemy
-## reaches the end; the run ends when the core hits zero.
+## One fixed winding path (explicit polyline -> baked curve), a five-role enemy
+## roster, and four tower types (archer, mage, artillery, barracks) that the
+## player places on a grid, upgrades through three tiers, and can sell for a
+## fixed refund fraction. Gold is earned per kill and per wave clear, and spent
+## on build/upgrade; a crystal core loses HP when an enemy reaches the end, and
+## the run ends when the core hits zero.
 ##
 ## Tower stats, costs, and refunds live in TowerDB (scripts/tower_db.gd) so the
 ## balance harness can tune them without touching simulation code.
@@ -57,15 +58,13 @@ const BLOCKER_OFFSETS: Array = [
 var gold: int = 100
 var core_max_hp: int = 20
 
-# --- Enemy roster / wave composition
-# Stats live in EnemyDB (scripts/enemy_db.gd). These control how the roster is
-# deployed across a run: which roles appear as waves escalate, and on which
-# waves a boss shows up (a boss spawns last in those waves).
-const WAVE_MILESTONE_EVERY := 5
+# --- Wave composition / escalation
+# Wave composition, escalation, and wave-clear income live in WaveDB
+# (scripts/wave_db.gd) — the single source of truth. The boss cadence, density
+# growth, role unlocks, and clear reward are all tunable there.
 
 # --- Wave tuning
 const SPAWN_INTERVAL := 0.8
-const ENEMIES_PER_WAVE_BASE := 4
 
 # --- State
 const STATE_READY := 0
@@ -222,28 +221,10 @@ func _update_spawning(delta: float) -> void:
 		_spawn_timer = SPAWN_INTERVAL
 
 
-## Deterministic role pick for the i-th spawn of wave `w`. Fast enemies appear
-## from wave 3, armored from wave 5, flying from wave 7; everything else grunt.
-func _pick_enemy_type(w: int, i: int) -> String:
-	if w >= 7 and i % 4 == 3:
-		return "flying"
-	if w >= 5 and i % 3 == 2:
-		return "armored"
-	if w >= 3 and i % 3 == 1:
-		return "fast"
-	return "grunt"
-
-
-## Ordered list of roles to spawn in wave `w`. On milestone waves a boss is
-## appended last.
+## Ordered list of roles to spawn in wave `w`, delegated to WaveDB (the single
+## source of truth). On milestone waves a boss is appended last.
 func _compose_wave(w: int) -> Array:
-	var q: Array = []
-	var count := ENEMIES_PER_WAVE_BASE + w
-	for i in range(count):
-		q.append(_pick_enemy_type(w, i))
-	if w % WAVE_MILESTONE_EVERY == 0:
-		q.append("boss")
-	return q
+	return WaveDB.compose(w)
 
 
 func spawn_enemy(type_id: String = "grunt") -> Enemy:
@@ -424,6 +405,7 @@ func _check_wave_completion() -> void:
 		return
 	_wave_active = false
 	waves_completed += 1
+	gold += WaveDB.wave_clear_reward(wave)
 	wave_completed.emit(wave)
 	if wave >= total_waves:
 		state = STATE_VICTORY

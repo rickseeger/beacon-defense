@@ -9,12 +9,15 @@ extends SceneTree
 ##   - mage: armor-piercing splash
 ##   - artillery: slow-fire, high-damage AoE with a slow effect
 ##   - barracks: spawns blockers that stop an enemy
-## plus the node1 regression tests (path leak, kill economy, waves, game over).
+## plus the node1 regression tests (path leak, kill economy, waves, game over)
+## and the node4 game-loop tests (escalating waves, wave-clear income, and the
+## exact core-life end-run condition).
 
 const MainScript := preload("res://scripts/main.gd")
 const EnemyScript := preload("res://scripts/enemy.gd")
 const TowerDBScript := preload("res://scripts/tower_db.gd")
 const EnemyDBScript := preload("res://scripts/enemy_db.gd")
+const WaveDBScript := preload("res://scripts/wave_db.gd")
 
 var checks: int = 0
 var failures: int = 0
@@ -59,6 +62,13 @@ func _run_all() -> void:
 	test_flying_splash_filter()
 	test_boss_spawns_only_at_milestones()
 	test_boss_spawns_in_wave()
+	test_wave_composition_defined()
+	test_waves_escalate_density()
+	test_waves_escalate_strength()
+	test_wave_clear_income_defined()
+	test_wave_clear_income_credited()
+	test_kill_and_wave_clear_income_sum()
+	test_core_ends_run_exactly_at_zero()
 
 
 # ---------------------------------------------------------------------------
@@ -562,4 +572,123 @@ func test_boss_spawns_in_wave() -> void:
 	if boss_seen != null:
 		_check(boss_seen.hp == EnemyDBScript.hp("boss"), "boss spawned with roster HP")
 		_check(boss_seen.air == false, "boss is a ground enemy")
+	g.queue_free()
+
+
+# ---------------------------------------------------------------------------
+# Node 4: escalating waves, wave economy, and the core end-run condition
+# ---------------------------------------------------------------------------
+
+func test_wave_composition_defined() -> void:
+	print("TEST: wave composition is defined and deterministic")
+	var g = _new_game()
+	var w1: Array = WaveDBScript.compose(1)
+	_check(w1.size() == WaveDBScript.enemy_count(1), "wave 1 size == enemy_count(1)")
+	_check(not w1.has("boss"), "wave 1 has no boss")
+	var all_grunt := true
+	for r in w1:
+		if r != "grunt":
+			all_grunt = false
+	_check(all_grunt, "wave 1 is all grunts (no advanced roles unlocked)")
+	_check(WaveDBScript.compose(1) == w1, "composition is deterministic")
+	_check(WaveDBScript.compose(7).has("flying"), "wave 7 introduces flying enemies")
+	_check(WaveDBScript.compose(5).back() == "boss", "milestone wave boss spawns last")
+	g.queue_free()
+
+
+func test_waves_escalate_density() -> void:
+	print("TEST: waves escalate in density (enemy count strictly grows)")
+	var prev := WaveDBScript.enemy_count(1)
+	for w in range(2, 21):
+		var cur := WaveDBScript.enemy_count(w)
+		_check(cur == prev + WaveDBScript.DENSITY_GROWTH, "wave %d has %d more enemies than wave %d" % [w, WaveDBScript.DENSITY_GROWTH, w - 1])
+		prev = cur
+	_check(WaveDBScript.enemy_count(20) > WaveDBScript.enemy_count(1), "wave 20 is denser than wave 1")
+
+
+func test_waves_escalate_strength() -> void:
+	print("TEST: waves escalate in strength (total HP / core damage / roles)")
+	for w in range(1, 16):
+		_check(WaveDBScript.wave_total_hp(w + WaveDBScript.MILESTONE_EVERY) > WaveDBScript.wave_total_hp(w),
+			"wave %d total HP > wave %d (one boss cycle apart)" % [w + WaveDBScript.MILESTONE_EVERY, w])
+	_check(WaveDBScript.wave_total_hp(20) > WaveDBScript.wave_total_hp(1), "wave 20 total HP > wave 1 total HP")
+	_check(WaveDBScript.wave_total_core_damage(20) > WaveDBScript.wave_total_core_damage(1), "wave 20 core damage > wave 1 core damage")
+	_check(WaveDBScript.distinct_roles(10).size() > WaveDBScript.distinct_roles(1).size(), "wave 10 has more distinct roles than wave 1")
+
+
+func test_wave_clear_income_defined() -> void:
+	print("TEST: wave-clear reward is defined and escalates")
+	_check(WaveDBScript.wave_clear_reward(1) > 0, "wave 1 clear reward is positive")
+	for w in range(1, 20):
+		_check(WaveDBScript.wave_clear_reward(w + 1) >= WaveDBScript.wave_clear_reward(w), "clear reward non-decreasing from wave %d to %d" % [w, w + 1])
+	_check(WaveDBScript.wave_clear_reward(20) > WaveDBScript.wave_clear_reward(1), "wave 20 clear reward > wave 1")
+
+
+func test_wave_clear_income_credited() -> void:
+	print("TEST: clearing a wave credits the wave-clear reward to gold")
+	var g = _new_game()
+	g.state = g.STATE_PLAYING
+	g.total_waves = 1
+	g.gold = 500
+	var gold_before: int = g.gold
+	g.start_wave(1)
+	var steps := 0
+	while g.waves_completed < 1 and steps < 100000:
+		g.tick(dt)
+		steps += 1
+	_check(g.waves_completed == 1, "wave 1 completed (all enemies leaked, no towers)")
+	_check(g.total_kills == 0, "no kills with no towers")
+	_check(g.gold == gold_before + WaveDBScript.wave_clear_reward(1), "wave-clear reward credited exactly (%d)" % WaveDBScript.wave_clear_reward(1))
+	g.queue_free()
+
+
+func test_kill_and_wave_clear_income_sum() -> void:
+	print("TEST: kill income plus wave-clear income both land in gold")
+	var g = _new_game()
+	g.state = g.STATE_PLAYING
+	g.total_waves = 1
+	g.gold = 1000
+	var start: int = g.gold
+	var build_cost := 0
+	for cell in [Vector2i(3, 2), Vector2i(6, 2), Vector2i(9, 2), Vector2i(12, 2), Vector2i(15, 2), Vector2i(18, 2), Vector2i(9, 6), Vector2i(15, 6)]:
+		var t = g.place_tower(cell, "archer")
+		_check(t != null, "archer placed at %s" % cell)
+		build_cost += TowerDBScript.build_cost("archer")
+	g.start_wave(1)
+	var steps := 0
+	while g.waves_completed < 1 and steps < 100000:
+		g.tick(dt)
+		steps += 1
+	_check(g.waves_completed == 1, "wave 1 completed")
+	_check(g.total_leaks == 0, "no leaks")
+	_check(g.total_kills == WaveDBScript.enemy_count(1), "all %d wave-1 enemies killed" % WaveDBScript.enemy_count(1))
+	var expected: int = start - build_cost + g.total_kills * EnemyDBScript.kill_reward("grunt") + WaveDBScript.wave_clear_reward(1)
+	_check(g.gold == expected, "gold == start - build + kills + wave-clear (%d)" % expected)
+	g.queue_free()
+
+
+func test_core_ends_run_exactly_at_zero() -> void:
+	print("TEST: the run ends exactly when core life reaches zero")
+	var g = _new_game()
+	g.state = g.STATE_PLAYING
+	g.core_max_hp = 1
+	g.core_node.max_hp = 1
+	g.core_node.hp = 1
+	g.spawn_enemy()  # one grunt: 1 core damage on leak
+	var steps := 0
+	var went_game_over := false
+	var game_over_at_zero := false
+	var ever_playing_with_zero_hp := false
+	while steps < 40000 and not went_game_over:
+		var hp_before: int = g.core_node.hp
+		g.tick(dt)
+		if g.state == g.STATE_GAME_OVER:
+			went_game_over = true
+			game_over_at_zero = (hp_before > 0 and g.core_node.hp == 0)
+		elif g.core_node.hp <= 0:
+			ever_playing_with_zero_hp = true
+		steps += 1
+	_check(went_game_over, "run ended")
+	_check(game_over_at_zero, "game over fired in the exact tick the core hit zero")
+	_check(not ever_playing_with_zero_hp, "never continued playing after the core hit zero")
 	g.queue_free()

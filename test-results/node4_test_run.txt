@@ -1,0 +1,301 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+WARNING: Started the engine as `root`/superuser. This is a security risk, and subsystems like audio may not work correctly.
+Set the environment variable `GODOT_SILENCE_ROOT_WARNING` to 1 to silence this warning.
+     at: setup2 (main/main.cpp:3581)
+
+TEST: enemy reaches core when no tower is built
+  PASS: one enemy leaked (reached the core)
+  PASS: core HP decreased by leak damage
+  PASS: no kills with no tower
+TEST: a placed archer kills an enemy and earns gold
+  PASS: archer placed on the grid
+  PASS: archer killed at least one enemy
+  PASS: no leak when the archer kills the enemy
+  PASS: gold: -build cost then +kill reward
+TEST: a full wave completes and increments the wave counter
+  PASS: wave 1 completed
+  PASS: wave counter advanced to 2
+TEST: run ends when the core reaches zero
+  PASS: state is GAME_OVER after core reaches zero
+TEST: archer hits exactly one target (no splash)
+  PASS: archer placed
+  PASS: nearest enemy took damage
+  PASS: second enemy in range was NOT hit (single-target)
+  PASS: no kill from a single 20-damage hit on 30 hp
+TEST: armor reduction is ignored by armor-pierce
+  PASS: pierce 0: 20 dmg vs 10 armor -> 10 dmg
+  PASS: pierce 1: 30 dmg ignores armor -> 30 dmg
+  PASS: mage tier1 armor_pierce == 1.0
+  PASS: archer tier1 armor_pierce == 0.0
+TEST: slow effect multiplies movement speed
+  PASS: slow pct 0.2 -> speed factor 0.8
+TEST: mage ignores armor and splashes multiple targets
+  PASS: mage placed
+  PASS: mage splash hit enemy A (30 dmg through armor)
+  PASS: mage splash hit enemy B (30 dmg through armor)
+  PASS: mage splash hit enemy C (30 dmg through armor)
+TEST: artillery deals AoE to multiple targets with slow fire rate
+  PASS: artillery placed
+  PASS: artillery fire_interval is slower than archer
+  PASS: artillery AoE hit enemy A (60 dmg)
+  PASS: artillery AoE hit enemy B (60 dmg)
+  PASS: artillery AoE hit enemy C (60 dmg)
+  PASS: artillery splash applied slow to all targets
+TEST: artillery fires slower than archer (behavioral)
+  PASS: artillery fired fewer times than archer over 3.0s (2 vs 5)
+  PASS: artillery fired at most 3 times over 3.0s (1.6s interval)
+TEST: barracks spawns blockers that stop an enemy
+  PASS: barracks placed
+  PASS: barracks spawned 2 blockers at tier 1
+  PASS: moving enemy was blocked by a blocker
+  PASS: enemy stayed stopped while the blocker was alive
+  PASS: enemy did not advance while blocked
+  PASS: blocker dealt damage to the blocked enemy
+TEST: build, three-tier upgrade, and sell refund for all four types
+  PASS: archer: built
+  PASS: archer: starts at tier 1
+  PASS: archer: build cost deducted
+  PASS: archer: tier1->2 upgrade ok
+  PASS: archer: level is 2
+  PASS: archer: tier2 stats differ from tier1 (power up)
+  PASS: archer: tier2->3 upgrade ok
+  PASS: archer: level is 3
+  PASS: archer: tier3 stats differ from tier2 (power up)
+  PASS: archer: fire rate improves (interval down) at tier 3
+  PASS: archer: 4th upgrade refused (3 tiers max)
+  PASS: archer: refund == floor(invested * refund_fraction)
+  PASS: archer: refund credited to gold
+  PASS: archer: tower removed from towers list
+  PASS: archer: tower freed from grid
+  PASS: mage: built
+  PASS: mage: starts at tier 1
+  PASS: mage: build cost deducted
+  PASS: mage: tier1->2 upgrade ok
+  PASS: mage: level is 2
+  PASS: mage: tier2 stats differ from tier1 (power up)
+  PASS: mage: tier2->3 upgrade ok
+  PASS: mage: level is 3
+  PASS: mage: tier3 stats differ from tier2 (power up)
+  PASS: mage: fire rate improves (interval down) at tier 3
+  PASS: mage: 4th upgrade refused (3 tiers max)
+  PASS: mage: refund == floor(invested * refund_fraction)
+  PASS: mage: refund credited to gold
+  PASS: mage: tower removed from towers list
+  PASS: mage: tower freed from grid
+  PASS: artillery: built
+  PASS: artillery: starts at tier 1
+  PASS: artillery: build cost deducted
+  PASS: artillery: tier1->2 upgrade ok
+  PASS: artillery: level is 2
+  PASS: artillery: tier2 stats differ from tier1 (power up)
+  PASS: artillery: tier2->3 upgrade ok
+  PASS: artillery: level is 3
+  PASS: artillery: tier3 stats differ from tier2 (power up)
+  PASS: artillery: fire rate improves (interval down) at tier 3
+  PASS: artillery: 4th upgrade refused (3 tiers max)
+  PASS: artillery: refund == floor(invested * refund_fraction)
+  PASS: artillery: refund credited to gold
+  PASS: artillery: tower removed from towers list
+  PASS: artillery: tower freed from grid
+  PASS: barracks: built
+  PASS: barracks: starts at tier 1
+  PASS: barracks: build cost deducted
+  PASS: barracks: tier1->2 upgrade ok
+  PASS: barracks: level is 2
+  PASS: barracks: tier2 stats differ from tier1 (power up)
+  PASS: barracks: tier2->3 upgrade ok
+  PASS: barracks: level is 3
+  PASS: barracks: tier3 stats differ from tier2 (power up)
+  PASS: barracks: 4th upgrade refused (3 tiers max)
+  PASS: barracks: refund == floor(invested * refund_fraction)
+  PASS: barracks: refund credited to gold
+  PASS: barracks: tower removed from towers list
+  PASS: barracks: tower freed from grid
+  PASS: un-upgraded sell returns the documented fraction
+TEST: five enemy roles exist with distinct stats
+  PASS: roster has 5 roles
+  PASS: roster includes 'grunt'
+  PASS: roster includes 'fast'
+  PASS: roster includes 'armored'
+  PASS: roster includes 'flying'
+  PASS: roster includes 'boss'
+  PASS: all five roles have distinct (hp, speed, armor) stats
+  PASS: fast has lower HP than grunt
+  PASS: fast has higher speed than grunt
+  PASS: armored has higher HP than grunt
+  PASS: armored has positive armor
+  PASS: flying is air
+  PASS: grunt is ground
+  PASS: boss has very high HP (>10x grunt)
+  PASS: boss deals more core damage on leak
+TEST: setup_role wires each enemy's stats and flags from EnemyDB
+  PASS: grunt: enemy_type set
+  PASS: grunt: hp matches DB
+  PASS: grunt: speed matches DB
+  PASS: grunt: armor matches DB
+  PASS: grunt: core_damage matches DB
+  PASS: grunt: kill_reward matches DB
+  PASS: grunt: air flag matches DB
+  PASS: fast: enemy_type set
+  PASS: fast: hp matches DB
+  PASS: fast: speed matches DB
+  PASS: fast: armor matches DB
+  PASS: fast: core_damage matches DB
+  PASS: fast: kill_reward matches DB
+  PASS: fast: air flag matches DB
+  PASS: armored: enemy_type set
+  PASS: armored: hp matches DB
+  PASS: armored: speed matches DB
+  PASS: armored: armor matches DB
+  PASS: armored: core_damage matches DB
+  PASS: armored: kill_reward matches DB
+  PASS: armored: air flag matches DB
+  PASS: flying: enemy_type set
+  PASS: flying: hp matches DB
+  PASS: flying: speed matches DB
+  PASS: flying: armor matches DB
+  PASS: flying: core_damage matches DB
+  PASS: flying: kill_reward matches DB
+  PASS: flying: air flag matches DB
+  PASS: boss: enemy_type set
+  PASS: boss: hp matches DB
+  PASS: boss: speed matches DB
+  PASS: boss: armor matches DB
+  PASS: boss: core_damage matches DB
+  PASS: boss: kill_reward matches DB
+  PASS: boss: air flag matches DB
+TEST: armored enemies take reduced incoming damage
+  PASS: grunt: 20 dmg, 0 armor -> 10 hp left
+  PASS: armored: 20 dmg, 12 armor -> 8 dmg -> 72 hp left
+  PASS: armored lost less health than grunt for the same hit
+TEST: flying enemies ignore barracks blockers
+  PASS: barracks placed
+  PASS: flying enemy was never blocked
+  PASS: ground enemy at the same spot was blocked
+TEST: only air-capable towers target flying enemies
+  PASS: archer targets air
+  PASS: mage targets air
+  PASS: artillery does not target air
+  PASS: barracks does not target air
+  PASS: archer and artillery placed
+  PASS: artillery cannot acquire a flying target
+  PASS: archer acquires the flying target
+TEST: splash damage skips flying enemies for non-air towers
+  PASS: mage placed
+  PASS: mage splash hit the flying enemy
+  PASS: mage splash hit the ground enemy
+  PASS: non-air splash skipped the flying enemy
+  PASS: non-air splash hit the ground enemy
+TEST: boss spawns only on milestone waves
+  PASS: wave 1 has no boss
+  PASS: wave 2 has no boss
+  PASS: wave 3 has no boss
+  PASS: wave 4 has no boss
+  PASS: wave 6 has no boss
+  PASS: wave 7 has no boss
+  PASS: wave 8 has no boss
+  PASS: wave 9 has no boss
+  PASS: wave 5 has a boss
+  PASS: wave 5 boss spawns last
+  PASS: wave 10 has a boss
+  PASS: wave 10 boss spawns last
+  PASS: wave 15 has a boss
+  PASS: wave 15 boss spawns last
+  PASS: wave 20 has a boss
+  PASS: wave 20 boss spawns last
+  PASS: exactly one boss per milestone wave
+TEST: a boss actually spawns during a milestone wave
+  PASS: a boss enemy spawned during wave 5
+  PASS: boss spawned with roster HP
+  PASS: boss is a ground enemy
+TEST: wave composition is defined and deterministic
+  PASS: wave 1 size == enemy_count(1)
+  PASS: wave 1 has no boss
+  PASS: wave 1 is all grunts (no advanced roles unlocked)
+  PASS: composition is deterministic
+  PASS: wave 7 introduces flying enemies
+  PASS: milestone wave boss spawns last
+TEST: waves escalate in density (enemy count strictly grows)
+  PASS: wave 2 has 2 more enemies than wave 1
+  PASS: wave 3 has 2 more enemies than wave 2
+  PASS: wave 4 has 2 more enemies than wave 3
+  PASS: wave 5 has 2 more enemies than wave 4
+  PASS: wave 6 has 2 more enemies than wave 5
+  PASS: wave 7 has 2 more enemies than wave 6
+  PASS: wave 8 has 2 more enemies than wave 7
+  PASS: wave 9 has 2 more enemies than wave 8
+  PASS: wave 10 has 2 more enemies than wave 9
+  PASS: wave 11 has 2 more enemies than wave 10
+  PASS: wave 12 has 2 more enemies than wave 11
+  PASS: wave 13 has 2 more enemies than wave 12
+  PASS: wave 14 has 2 more enemies than wave 13
+  PASS: wave 15 has 2 more enemies than wave 14
+  PASS: wave 16 has 2 more enemies than wave 15
+  PASS: wave 17 has 2 more enemies than wave 16
+  PASS: wave 18 has 2 more enemies than wave 17
+  PASS: wave 19 has 2 more enemies than wave 18
+  PASS: wave 20 has 2 more enemies than wave 19
+  PASS: wave 20 is denser than wave 1
+TEST: waves escalate in strength (total HP / core damage / roles)
+  PASS: wave 6 total HP > wave 1 (one boss cycle apart)
+  PASS: wave 7 total HP > wave 2 (one boss cycle apart)
+  PASS: wave 8 total HP > wave 3 (one boss cycle apart)
+  PASS: wave 9 total HP > wave 4 (one boss cycle apart)
+  PASS: wave 10 total HP > wave 5 (one boss cycle apart)
+  PASS: wave 11 total HP > wave 6 (one boss cycle apart)
+  PASS: wave 12 total HP > wave 7 (one boss cycle apart)
+  PASS: wave 13 total HP > wave 8 (one boss cycle apart)
+  PASS: wave 14 total HP > wave 9 (one boss cycle apart)
+  PASS: wave 15 total HP > wave 10 (one boss cycle apart)
+  PASS: wave 16 total HP > wave 11 (one boss cycle apart)
+  PASS: wave 17 total HP > wave 12 (one boss cycle apart)
+  PASS: wave 18 total HP > wave 13 (one boss cycle apart)
+  PASS: wave 19 total HP > wave 14 (one boss cycle apart)
+  PASS: wave 20 total HP > wave 15 (one boss cycle apart)
+  PASS: wave 20 total HP > wave 1 total HP
+  PASS: wave 20 core damage > wave 1 core damage
+  PASS: wave 10 has more distinct roles than wave 1
+TEST: wave-clear reward is defined and escalates
+  PASS: wave 1 clear reward is positive
+  PASS: clear reward non-decreasing from wave 1 to 2
+  PASS: clear reward non-decreasing from wave 2 to 3
+  PASS: clear reward non-decreasing from wave 3 to 4
+  PASS: clear reward non-decreasing from wave 4 to 5
+  PASS: clear reward non-decreasing from wave 5 to 6
+  PASS: clear reward non-decreasing from wave 6 to 7
+  PASS: clear reward non-decreasing from wave 7 to 8
+  PASS: clear reward non-decreasing from wave 8 to 9
+  PASS: clear reward non-decreasing from wave 9 to 10
+  PASS: clear reward non-decreasing from wave 10 to 11
+  PASS: clear reward non-decreasing from wave 11 to 12
+  PASS: clear reward non-decreasing from wave 12 to 13
+  PASS: clear reward non-decreasing from wave 13 to 14
+  PASS: clear reward non-decreasing from wave 14 to 15
+  PASS: clear reward non-decreasing from wave 15 to 16
+  PASS: clear reward non-decreasing from wave 16 to 17
+  PASS: clear reward non-decreasing from wave 17 to 18
+  PASS: clear reward non-decreasing from wave 18 to 19
+  PASS: clear reward non-decreasing from wave 19 to 20
+  PASS: wave 20 clear reward > wave 1
+TEST: clearing a wave credits the wave-clear reward to gold
+  PASS: wave 1 completed (all enemies leaked, no towers)
+  PASS: no kills with no towers
+  PASS: wave-clear reward credited exactly (40)
+TEST: kill income plus wave-clear income both land in gold
+  PASS: archer placed at (3, 2)
+  PASS: archer placed at (6, 2)
+  PASS: archer placed at (9, 2)
+  PASS: archer placed at (12, 2)
+  PASS: archer placed at (15, 2)
+  PASS: archer placed at (18, 2)
+  PASS: archer placed at (9, 6)
+  PASS: archer placed at (15, 6)
+  PASS: wave 1 completed
+  PASS: no leaks
+  PASS: all 4 wave-1 enemies killed
+  PASS: gold == start - build + kills + wave-clear (680)
+TEST: the run ends exactly when core life reaches zero
+  PASS: run ended
+  PASS: game over fired in the exact tick the core hit zero
+  PASS: never continued playing after the core hit zero
+ALL TESTS PASSED (268 checks)

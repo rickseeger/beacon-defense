@@ -9,12 +9,19 @@ signal destroyed
 var hp: int = 20
 var max_hp: int = 20
 
+# Guards the destroyed signal so it fires exactly once — the moment the core
+# reaches zero — even if further damage arrives in the same tick.
+var _destroyed: bool = false
+
 
 func take_damage(d: int) -> void:
+	if _destroyed:
+		return
 	hp -= d
 	if hp < 0:
 		hp = 0
 	if hp <= 0:
+		_destroyed = true
 		destroyed.emit()
 	queue_redraw()
 
