@@ -1,22 +1,27 @@
 extends SceneTree
 
-## G29 Beacon Defense — balance smoke-test sweep driver (node14).
+## G29 Beacon Defense — full balance sweep driver (node15).
 ##
-## Runs every bot strategy across a small difficulty x economy grid and emits a
-## flat sample report (CSV + plaintext) with all five BalanceMetrics per cell,
-## plus a measured runs/second throughput figure. This proves the pipeline
-## terminates and yields real, sensible metrics before the full sweep (node15).
+## Runs every bot strategy across the FULL difficulty x economy parameter grid
+## and emits a flat per-cell report (CSV + plaintext) with all five
+## BalanceMetrics per cell, plus:
+##   * a measured runs/second throughput figure;
+##   * a DIFFICULTY-CURVE SHAPE summary (win rate vs difficulty and vs economy,
+##     monotonicity, and where the curve breaks);
+##   * a STRATEGY-DIVERSITY CHECK that aggregates every winning run's tower
+##     composition and explicitly flags whether any single tower composition
+##     dominates the meta.
 ##
 ##   godot --headless --path . --script res://tools/balance_sweep.gd \
-##       -- --games 12 --waves 20 --seed 1000 \
-##       --out res://tools --name balance_report_smoke
+##       -- --games 40 --waves 20 --seed 1000 \
+##       --out res://tools --name balance_report
 ##
 ## Args (all optional):
-##   --games N       games per grid cell (default 12)
+##   --games N       games per grid cell (default 40)
 ##   --waves W       waves per game / total_waves (default 20)
 ##   --seed S        first seed (default 1000); each cell uses a fresh seed block
 ##   --out DIR       output directory (default res://tools)
-##   --name PREFIX   output file prefix (default balance_report_smoke)
+##   --name PREFIX   output file prefix (default balance_report)
 ##   --verbose       print per-cell one-line results
 ##
 ## The sweep is driven as a coroutine and `await`s one frame between cells. The
@@ -29,17 +34,25 @@ const MetricsScript := preload("res://tools/balance_metrics.gd")
 const BotLibrary := preload("res://tools/bot_library.gd")
 
 ## Difficulty axis: enemy-HP multiplier applied to every spawned enemy.
+## The smoke test (node14) used a small 3-level grid; the full grid (node15)
+## spans 0.5x..2.0x enemy HP so the difficulty curve is resolved end to end.
 const DIFFICULTY_LEVELS := [
-	{"id": "easy", "label": "Easy", "hp_mult": 0.8},
-	{"id": "normal", "label": "Normal", "hp_mult": 1.0},
-	{"id": "hard", "label": "Hard", "hp_mult": 1.3},
+	{"id": "0.5", "label": "0.5", "hp_mult": 0.5},
+	{"id": "0.7", "label": "0.7", "hp_mult": 0.7},
+	{"id": "1.0", "label": "1.0", "hp_mult": 1.0},
+	{"id": "1.3", "label": "1.3", "hp_mult": 1.3},
+	{"id": "1.6", "label": "1.6", "hp_mult": 1.6},
+	{"id": "2.0", "label": "2.0", "hp_mult": 2.0},
 ]
 
 ## Economy axis: gold-income multiplier (kill reward + wave-clear + start gold).
+## The full grid spans 0.5x..2.0x income to resolve the economy sensitivity.
 const ECONOMY_LEVELS := [
-	{"id": "low", "label": "Low", "gold_mult": 0.7},
-	{"id": "normal", "label": "Normal", "gold_mult": 1.0},
-	{"id": "high", "label": "High", "gold_mult": 1.5},
+	{"id": "0.5", "label": "0.5", "gold_mult": 0.5},
+	{"id": "0.75", "label": "0.75", "gold_mult": 0.75},
+	{"id": "1.0", "label": "1.0", "gold_mult": 1.0},
+	{"id": "1.5", "label": "1.5", "gold_mult": 1.5},
+	{"id": "2.0", "label": "2.0", "gold_mult": 2.0},
 ]
 
 ## Flat CSV columns: one row per grid cell, every cell carrying all five metrics.
@@ -55,7 +68,11 @@ const COLUMNS := [
 
 var _rows: Array = []
 var _warnings: Array = []
-var _before: Dictionary = {}
+# Cross-cell accumulators for the strategy-diversity (dominant composition) check.
+var _win_tower_counts: Dictionary = {}
+var _all_tower_counts: Dictionary = {}
+var _win_signatures: Dictionary = {}
+var _total_waves: int = 20
 var _started := false
 
 
@@ -70,13 +87,12 @@ func _process(_delta: float) -> bool:
 
 func _run() -> void:
 	var args := OS.get_cmdline_user_args()
-	var num_games := 12
+	var num_games := 40
 	var total_waves := 20
 	var first_seed := 1000
 	var out_dir := "res://tools"
-	var name_prefix := "balance_report_smoke"
+	var name_prefix := "balance_report"
 	var verbose := false
-	var before_path := ""
 
 	var i := 0
 	while i < args.size():
@@ -93,13 +109,10 @@ func _run() -> void:
 			name_prefix = args[i + 1]; i += 2
 		elif a == "--verbose":
 			verbose = true; i += 1
-		elif a == "--before" and i + 1 < args.size():
-			before_path = args[i + 1]; i += 2
 		else:
 			i += 1
 
-	if before_path != "":
-		_load_before_csv(before_path)
+	_total_waves = total_waves
 
 	var strategies: Array = BotLibrary.ids()
 	var engine = EngineScript.new()
@@ -126,13 +139,15 @@ func _run() -> void:
 				seed_cursor += num_games
 				games_run += num_games
 
+				_accumulate_composition(report)
+
 				var m: Dictionary = metrics.compute_all(report)
 				var row: Dictionary = _flatten(sid, d["id"], e["id"], report, m)
 				_rows.append(row)
 				_validate(row)
 
 				if verbose:
-					print("CELL %-16s %-8s %-8s win=%.3f tension=%.3f dd=%.3f div=%.3f break=%d steep=%.3f" % [
+					print("CELL %-16s d=%s e=%s win=%.3f tension=%.3f dd=%.3f div=%.3f break=%d steep=%.3f" % [
 						sid, d["id"], e["id"],
 						row["wr_win_rate"], row["tension"], row["dd_decision_density"],
 						row["div_diversity"], row["dcs_break_wave"], row["dcs_steepness"]])
@@ -168,6 +183,26 @@ func _run() -> void:
 			print("  - " + w)
 
 	quit(0)
+
+
+## Accumulate per-run tower composition for the cross-cell diversity check.
+func _accumulate_composition(report: Dictionary) -> void:
+	for r in report["runs"]:
+		var by_type: Dictionary = r.get("towers_by_type", {})
+		var sig_parts: Array = []
+		var run_total := 0
+		for tid in by_type.keys():
+			var c: int = int(by_type[tid])
+			_all_tower_counts[tid] = int(_all_tower_counts.get(tid, 0)) + c
+			run_total += c
+			sig_parts.append("%s:%d" % [str(tid), c])
+		if str(r.get("outcome", "")) == "win":
+			for tid in by_type.keys():
+				var c: int = int(by_type[tid])
+				_win_tower_counts[tid] = int(_win_tower_counts.get(tid, 0)) + c
+			if run_total > 0:
+				sig_parts.sort()
+				_win_signatures[",".join(sig_parts)] = int(_win_signatures.get(",".join(sig_parts), 0)) + 1
 
 
 ## Flatten one cell's report + five metrics into a single CSV row Dictionary.
@@ -213,10 +248,10 @@ func _validate(row: Dictionary) -> void:
 	]
 	for k in numeric_keys:
 		if not is_finite(float(row[k])):
-			_warnings.append("cell %s/%s/%s: %s is non-finite (%s)" % [
+			_warnings.append("cell %s/d=%s/e=%s: %s is non-finite (%s)" % [
 				row["strategy"], row["difficulty"], row["economy"], k, str(row[k])])
 	if int(row["num_games"]) <= 0:
-		_warnings.append("cell %s/%s/%s: zero games" % [
+		_warnings.append("cell %s/d=%s/e=%s: zero games" % [
 			row["strategy"], row["difficulty"], row["economy"]])
 
 
@@ -227,75 +262,9 @@ func _csv_escape(v) -> String:
 	return s
 
 
-## Load the "before" (pre-tuning) sweep CSV so the report can show a
-## degenerate -> tuned comparison. Expects the same flat CSV schema this driver
-## emits (comments/header/rows).
-func _load_before_csv(path: String) -> void:
-	_before = {}
-	var abs := ProjectSettings.globalize_path(path)
-	var f := FileAccess.open(abs, FileAccess.READ)
-	if f == null:
-		push_warning("cannot read --before file: " + path)
-		return
-	var col := {}
-	var header_seen := false
-	while not f.eof_reached():
-		var line := f.get_line().strip_edges()
-		if line.is_empty() or line.begins_with("#"):
-			continue
-		var parts := line.split(",")
-		if not header_seen:
-			for idx in range(parts.size()):
-				col[parts[idx]] = idx
-			header_seen = true
-			continue
-		if not (col.has("strategy") and col.has("wr_win_rate") and col.has("tension") and col.has("dcs_break_wave")):
-			break
-		var sid := parts[int(col["strategy"])]
-		if not _before.has(sid):
-			_before[sid] = {"win_rates": [], "tensions": [], "breaks": []}
-		_before[sid]["win_rates"].append(float(parts[int(col["wr_win_rate"])]))
-		_before[sid]["tensions"].append(float(parts[int(col["tension"])]))
-		_before[sid]["breaks"].append(int(parts[int(col["dcs_break_wave"])]))
-	f.close()
-
-
-func _win_range(ws: Array) -> String:
-	if ws.is_empty():
-		return "-"
-	var mn := 1.0
-	var mx := 0.0
-	for w in ws:
-		mn = minf(mn, float(w))
-		mx = maxf(mx, float(w))
-	return "%.2f..%.2f" % [mn, mx]
-
-
-func _cells_at(ws: Array, want: float) -> int:
-	var n := 0
-	for w in ws:
-		if absf(float(w) - want) < 1e-9:
-			n += 1
-	return n
-
-
-func _avg_win_by_difficulty() -> Dictionary:
-	var acc := {}
-	for row in _rows:
-		var sid: String = row["strategy"]
-		var d: String = row["difficulty"]
-		if not acc.has(sid):
-			acc[sid] = {"easy": [0.0, 0], "normal": [0.0, 0], "hard": [0.0, 0]}
-		acc[sid][d][0] += float(row["wr_win_rate"])
-		acc[sid][d][1] += 1
-	var res := {}
-	for sid in acc.keys():
-		res[sid] = {}
-		for d in ["easy", "normal", "hard"]:
-			var pair: Array = acc[sid][d]
-			res[sid][d] = float(pair[0]) / float(pair[1]) if int(pair[1]) > 0 else 0.0
-	return res
-
+# ---------------------------------------------------------------------------
+# Analysis helpers (difficulty-curve shape + strategy-diversity check)
+# ---------------------------------------------------------------------------
 
 func _ordered_strategy_ids() -> Array:
 	var seen := {}
@@ -308,65 +277,239 @@ func _ordered_strategy_ids() -> Array:
 	return out
 
 
-func _after_win_rates(sid: String) -> Array:
+func _diff_ids() -> Array:
 	var out: Array = []
-	for row in _rows:
-		if row["strategy"] == sid:
-			out.append(float(row["wr_win_rate"]))
+	for d in DIFFICULTY_LEVELS:
+		out.append(str(d["id"]))
 	return out
 
 
-func _before_after_lines() -> Array:
+func _econ_ids() -> Array:
+	var out: Array = []
+	for e in ECONOMY_LEVELS:
+		out.append(str(e["id"]))
+	return out
+
+
+## Mean of a metric over all cells matching (strategy, axis==key).
+func _cell_avg(sid: String, axis: String, key: String, metric: String) -> float:
+	var s := 0.0
+	var n := 0
+	for row in _rows:
+		if str(row["strategy"]) == sid and str(row[axis]) == key:
+			s += float(row[metric])
+			n += 1
+	return s / float(n) if n > 0 else 0.0
+
+
+func _non_increasing(vals: Array) -> bool:
+	for i in range(vals.size() - 1):
+		if vals[i + 1] > vals[i] + 1e-9:
+			return false
+	return true
+
+
+func _non_decreasing(vals: Array) -> bool:
+	for i in range(vals.size() - 1):
+		if vals[i + 1] < vals[i] - 1e-9:
+			return false
+	return true
+
+
+## Aggregated (all strategies) win rate per difficulty / economy level.
+func _aggregate_curve(axis: String) -> Dictionary:
+	var ids: Array = _diff_ids() if axis == "difficulty" else _econ_ids()
+	var out := {}
+	for k in ids:
+		var s := 0.0
+		var n := 0
+		for row in _rows:
+			if str(row[axis]) == k:
+				s += float(row["wr_win_rate"])
+				n += 1
+		out[k] = s / float(n) if n > 0 else 0.0
+	return out
+
+
+func _difficulty_curve_lines() -> Array:
 	var L: Array = []
-	L.append("BEFORE/AFTER SUMMARY (degenerate node14 -> tuned)")
-	L.append("===================================================")
-	L.append("strategy          before(win range, 9 cells)   after(win range, 9 cells)   note")
-	L.append("----------------  ----------------------------  --------------------------  ------------------------------------")
-	for sid in _ordered_strategy_ids():
-		var before_ws: Array = []
-		if _before.has(sid):
-			before_ws = _before[sid]["win_rates"]
-		var after_ws: Array = _after_win_rates(sid)
-		var note := ""
-		var n_after_win: int = _cells_at(after_ws, 1.0)
-		var n_after_loss: int = _cells_at(after_ws, 0.0)
-		if not before_ws.is_empty():
-			if _cells_at(before_ws, 1.0) == 9:
-				note = "was all-win;"
-			elif _cells_at(before_ws, 0.0) == 9:
-				note = "was all-loss;"
-		if n_after_win > 0 and n_after_loss > 0:
-			note += " now wins %d / loses %d cells" % [n_after_win, n_after_loss]
-		else:
-			note += " wins %d / loses %d cells" % [n_after_win, n_after_loss]
-		L.append("%-16s  %-28s  %-26s  %s" % [sid, _win_range(before_ws), _win_range(after_ws), note])
+	L.append("DIFFICULTY-CURVE SHAPE")
+	L.append("======================")
+	var order: Array = _ordered_strategy_ids()
+	var diff_ids: Array = _diff_ids()
+	var econ_ids: Array = _econ_ids()
+
+	# Win rate vs difficulty (economy collapsed).
+	var hdr := "win rate by difficulty (avg over %d economy levels)" % econ_ids.size()
+	L.append(hdr)
+	var line := "strategy          "
+	for d in diff_ids:
+		line += "%8s" % str(d)
+	L.append(line)
+	for sid in order:
+		var l := "%-16s" % sid
+		for d in diff_ids:
+			l += "%8.3f" % _cell_avg(sid, "difficulty", str(d), "wr_win_rate")
+		L.append(l)
 	L.append("")
-	L.append("ACCEPTANCE CHECKS (tuned report):")
+
+	# Monotonicity note per strategy.
+	L.append("difficulty monotonicity (should decline as difficulty rises):")
+	for sid in order:
+		var vals: Array = []
+		for d in diff_ids:
+			vals.append(_cell_avg(sid, "difficulty", str(d), "wr_win_rate"))
+		var ok: bool = _non_increasing(vals)
+		L.append("  %-16s %s" % [sid, "monotonic non-increasing" if ok else "NON-MONOTONIC"])
+	L.append("")
+
+	# Win rate vs economy (difficulty collapsed).
+	L.append("win rate by economy (avg over %d difficulty levels)" % diff_ids.size())
+	line = "strategy          "
+	for e in econ_ids:
+		line += "%8s" % str(e)
+	L.append(line)
+	for sid in order:
+		var l := "%-16s" % sid
+		for e in econ_ids:
+			l += "%8.3f" % _cell_avg(sid, "economy", str(e), "wr_win_rate")
+		L.append(l)
+	L.append("")
+
+	# Aggregate curve + shape statement.
+	var agg: Dictionary = _aggregate_curve("difficulty")
+	var agg_e: Dictionary = _aggregate_curve("economy")
+	var first: float = float(agg[diff_ids[0]])
+	var last: float = float(agg[diff_ids[diff_ids.size() - 1]])
+	var peak_e: float = float(agg_e[econ_ids[econ_ids.size() - 1]])
+	var base_e: float = float(agg_e[econ_ids[0]])
+	var max_step := 0.0
+	var max_step_at := ""
+	for i in range(diff_ids.size() - 1):
+		var drop: float = float(agg[diff_ids[i]]) - float(agg[diff_ids[i + 1]])
+		if drop > max_step:
+			max_step = drop
+			max_step_at = str(diff_ids[i]) + "->" + str(diff_ids[i + 1])
+	L.append("aggregate curve (all strategies):")
+	L.append("  win rate at difficulty 0.5 = %.3f, at difficulty 2.0 = %.3f (drop %.3f)" % [first, last, first - last])
+	L.append("  steepest single difficulty step: %s (delta -%.3f)" % [max_step_at, max_step])
+	L.append("  win rate at economy 0.5 = %.3f, at economy 2.0 = %.3f (gain +%.3f)" % [base_e, peak_e, peak_e - base_e])
+	if _non_increasing(_vals(agg, diff_ids)):
+		L.append("  SHAPE: smooth, monotonic difficulty curve (win rate falls steadily as enemy HP rises).")
+	else:
+		L.append("  SHAPE: non-monotonic difficulty curve (a difficulty step does not lower win rate) - see table above.")
+	if first > 0.5 and last < 0.5:
+		L.append("  SHAPE: full difficulty swing observed - the game goes from winnable to unwinnable within the swept range.")
+	elif last >= 0.5:
+		L.append("  SHAPE: shallow curve - even the hardest cell stays >= 50%% win rate (game may be too easy at the top end).")
+	elif first <= 0.5:
+		L.append("  SHAPE: steep curve - even the easiest cell is <= 50%% win rate (game may be too hard at the bottom end).")
+	return L
+
+
+func _vals(agg: Dictionary, ids: Array) -> Array:
+	var out: Array = []
+	for k in ids:
+		out.append(float(agg[k]))
+	return out
+
+
+func _strategy_dominance_lines() -> Array:
+	var L: Array = []
+	L.append("STRATEGY DOMINANCE (does one bot strategy dominate the grid?)")
+	L.append("------------------------------------------------------------")
+	L.append("strategy          cells  min_win  max_win  avg_win  note")
+	var by_strategy := {}
+	var order: Array = []
+	for row in _rows:
+		var sid: String = row["strategy"]
+		if not by_strategy.has(sid):
+			by_strategy[sid] = []
+			order.append(sid)
+		by_strategy[sid].append(float(row["wr_win_rate"]))
 	var any_allwin := false
 	var any_allloss := false
-	var tension_ok := false
-	for sid in _ordered_strategy_ids():
-		var after_ws: Array = _after_win_rates(sid)
-		if _cells_at(after_ws, 1.0) == 9:
+	for sid in order:
+		var ws: Array = by_strategy[sid]
+		var mn := 1.0
+		var mx := 0.0
+		var s := 0.0
+		for w in ws:
+			mn = minf(mn, w)
+			mx = maxf(mx, w)
+			s += w
+		var avg: float = s / float(ws.size())
+		var note := ""
+		if mn >= 1.0:
+			note = "wins EVERY cell"
 			any_allwin = true
-		if _cells_at(after_ws, 0.0) == 9:
+		elif mx <= 0.0:
+			note = "loses EVERY cell"
 			any_allloss = true
-	for row in _rows:
-		if float(row["tension"]) > 0.0:
-			tension_ok = true
-	var hard_vs_easy_ok := false
-	var diff: Dictionary = _avg_win_by_difficulty()
-	for sid in diff.keys():
-		if float(diff[sid]["hard"]) < float(diff[sid]["easy"]):
-			hard_vs_easy_ok = true
-	L.append("  (a) no strategy all-100%% and none all-0%%:  %s" % ("PASS" if (not any_allwin and not any_allloss) else "FAIL"))
-	L.append("  (b) tension > 0 in at least one cell:         %s" % ("PASS" if tension_ok else "FAIL"))
-	L.append("  (c) hard < easy win rate for a strong strategy: %s" % ("PASS" if hard_vs_easy_ok else "FAIL"))
-	if not any_allwin and not any_allloss and tension_ok and hard_vs_easy_ok:
-		L.append("  RESULT: NON-DEGENERATE (all three conditions hold)")
-	else:
-		L.append("  RESULT: STILL DEGENERATE (see FAIL lines above)")
+		L.append("%-16s  %5d  %8.3f  %8.3f  %7.3f  %s" % [sid, ws.size(), mn, mx, avg, note])
+	if not any_allwin and not any_allloss:
+		L.append("  RESULT: no single strategy wins or loses every cell -> no dominant strategy.")
+	if any_allwin:
+		L.append("  RESULT: at least one strategy wins EVERY cell -> that strategy dominates the grid.")
+	if any_allloss:
+		L.append("  RESULT: at least one strategy loses EVERY cell -> that strategy is unviable.")
 	return L
+
+
+func _diversity_check_lines() -> Array:
+	var L: Array = []
+	L.append("STRATEGY-DIVERSITY CHECK (single dominant tower composition?)")
+	L.append("===========================================================")
+	var win_total := 0
+	for tid in _win_tower_counts.keys():
+		win_total += int(_win_tower_counts[tid])
+	if win_total == 0:
+		L.append("  no winning run built any towers -> no composition data.")
+		L.append("  FLAG: n/a (no towers in winning runs)")
+		return L
+	var order: Array = []
+	for tid in _win_tower_counts.keys():
+		order.append(str(tid))
+	order.sort()
+	var dominant_type := ""
+	var dominant_count := 0
+	L.append("  tower composition of winning runs (towers standing at end of each win):")
+	for tid in order:
+		var c: int = int(_win_tower_counts[tid])
+		var frac: float = float(c) / float(win_total)
+		if c > dominant_count:
+			dominant_count = c
+			dominant_type = tid
+		L.append("    %-12s %6d towers  %6.1f%%" % [tid, c, frac * 100.0])
+	var dom_frac: float = float(dominant_count) / float(win_total)
+	L.append("  dominant tower type: %s (%.1f%% of winning towers)" % [dominant_type, dom_frac * 100.0])
+	var total_sigs := 0
+	var dom_sig := ""
+	var dom_sig_n := 0
+	for sig in _win_signatures.keys():
+		total_sigs += int(_win_signatures[sig])
+		if int(_win_signatures[sig]) > dom_sig_n:
+			dom_sig_n = int(_win_signatures[sig])
+			dom_sig = str(sig)
+	var dom_sig_frac: float = float(dom_sig_n) / float(total_sigs) if total_sigs > 0 else 0.0
+	L.append("  distinct winning compositions: %d   most common: \"%s\" (%.1f%% of wins)" % [_win_signatures.size(), dom_sig, dom_sig_frac * 100.0])
+	if dom_frac >= 0.5:
+		L.append("  FLAG: YES - a single tower type (%s) dominates winning compositions (%.1f%% >= 50%%)." % [dominant_type, dom_frac * 100.0])
+	else:
+		L.append("  FLAG: NO - no single tower type dominates (top type %s is %.1f%% < 50%%)." % [dominant_type, dom_frac * 100.0])
+	return L
+
+
+## Combine all summary sections into one ordered list of lines.
+func _summary_lines() -> Array:
+	var L: Array = []
+	L.append_array(_difficulty_curve_lines())
+	L.append("")
+	L.append_array(_strategy_dominance_lines())
+	L.append("")
+	L.append_array(_diversity_check_lines())
+	return L
+
 
 func _write_csv(out_dir: String, name_prefix: String, info: Dictionary) -> void:
 	var abs_dir: String = ProjectSettings.globalize_path(out_dir)
@@ -374,14 +517,17 @@ func _write_csv(out_dir: String, name_prefix: String, info: Dictionary) -> void:
 	var path: String = abs_dir.path_join(name_prefix + ".csv")
 
 	var lines: Array = []
-	lines.append("# G29 Beacon Defense balance tuning report (node16, tuned)")
-	lines.append("# grid: 5 strategies x 3 difficulty x 3 economy = %d cells" % int(info["total_cells"]))
-	lines.append("# games per cell: %d, waves per game: %d" % [int(info["num_games_per_cell"]), int(info["total_waves"])])
-	lines.append("# difficulty (enemy-HP multiplier): easy=0.8 normal=1.0 hard=1.3")
-	lines.append("# economy (gold-income multiplier): low=0.7 normal=1.0 high=1.5")
-	lines.append("# throughput: %.3f runs/second (%d games in %.2f s)" % [float(info["runs_per_second"]), int(info["total_games"]), float(info["wall_seconds"])])
-	for bl in _before_after_lines():
-		lines.append("# " + bl)
+	lines.append("# G29 Beacon Defense - full balance sweep report (node15)")
+	lines.append("# grid: %d strategies x %d difficulty x %d economy = %d cells" % [
+		BotLibrary.ids().size(), DIFFICULTY_LEVELS.size(), ECONOMY_LEVELS.size(), int(info["total_cells"])])
+	lines.append("# games per cell: %d, waves per game: %d, first seed: %d" % [
+		int(info["num_games_per_cell"]), int(info["total_waves"]), int(info["first_seed"])])
+	lines.append("# difficulty (enemy-HP multiplier): %s" % " ".join(_diff_ids()))
+	lines.append("# economy (gold-income multiplier): %s" % " ".join(_econ_ids()))
+	lines.append("# throughput: %.3f runs/second (%d games in %.2f s)" % [
+		float(info["runs_per_second"]), int(info["total_games"]), float(info["wall_seconds"])])
+	for sl in _summary_lines():
+		lines.append("# " + sl)
 	lines.append(",".join(COLUMNS))
 	for row in _rows:
 		var cells: Array = []
@@ -404,10 +550,11 @@ func _write_txt(out_dir: String, name_prefix: String, info: Dictionary) -> void:
 	var path: String = abs_dir.path_join(name_prefix + ".txt")
 
 	var L: Array = []
-	L.append("G29 Beacon Defense - balance tuning report (node16, tuned)")
-	L.append("==================================================")
+	L.append("G29 Beacon Defense - full balance sweep report (node15)")
+	L.append("=======================================================")
 	L.append("generated: " + Time.get_datetime_string_from_system())
-	L.append("grid: 5 strategies x 3 difficulty x 3 economy = %d cells" % int(info["total_cells"]))
+	L.append("grid: %d strategies x %d difficulty x %d economy = %d cells" % [
+		BotLibrary.ids().size(), DIFFICULTY_LEVELS.size(), ECONOMY_LEVELS.size(), int(info["total_cells"])])
 	L.append("games per cell: %d   waves per game: %d   first seed: %d" % [
 		int(info["num_games_per_cell"]), int(info["total_waves"]), int(info["first_seed"])])
 	L.append("")
@@ -415,11 +562,11 @@ func _write_txt(out_dir: String, name_prefix: String, info: Dictionary) -> void:
 		float(info["runs_per_second"]), int(info["total_games"]), float(info["wall_seconds"])])
 	L.append("")
 	L.append("Axes:")
-	L.append("  difficulty (enemy-HP multiplier): easy=0.8  normal=1.0  hard=1.3")
-	L.append("  economy (gold-income multiplier):  low=0.7  normal=1.0  high=1.5")
+	L.append("  difficulty (enemy-HP multiplier): %s" % " ".join(_diff_ids()))
+	L.append("  economy (gold-income multiplier):  %s" % " ".join(_econ_ids()))
 	L.append("")
-	for bl in _before_after_lines():
-		L.append(bl)
+	for sl in _summary_lines():
+		L.append(sl)
 	L.append("")
 	L.append("Metrics per cell (headline values):")
 	L.append("  win_rate  = win_rate_vs_wave.win_rate (fraction of games won)")
@@ -429,10 +576,10 @@ func _write_txt(out_dir: String, name_prefix: String, info: Dictionary) -> void:
 	L.append("  break     = difficulty_curve_shape.break_wave (first wave below 50% reach)")
 	L.append("  steep     = difficulty_curve_shape.steepness (avg per-wave reach drop)")
 	L.append("")
-	L.append("strategy          diff     econ    games  win_rate  tension  density  diversity  break  steep")
-	L.append("----------------  -------  ------  -----  --------  -------  -------  ---------  -----  -----")
+	L.append("strategy          diff   econ    games  win_rate  tension  density  diversity  break  steep")
+	L.append("----------------  -----  ------  -----  --------  -------  -------  ---------  -----  -----")
 	for row in _rows:
-		L.append("%-16s  %-7s  %-6s  %5d  %8.3f  %7.3f  %7.2f  %9.3f  %5d  %.3f" % [
+		L.append("%-16s  %-5s  %-6s  %5d  %8.3f  %7.3f  %7.2f  %9.3f  %5d  %.3f" % [
 			row["strategy"], row["difficulty"], row["economy"], int(row["num_games"]),
 			float(row["wr_win_rate"]), float(row["tension"]), float(row["dd_decision_density"]),
 			float(row["div_diversity"]), int(row["dcs_break_wave"]), float(row["dcs_steepness"])])
