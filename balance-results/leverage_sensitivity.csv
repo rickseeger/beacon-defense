@@ -1,0 +1,135 @@
+# G29 Beacon Defense - single-lever economy sensitivity diagnostic (node22)
+# strategies: archer-rush barracks-block balanced-mix
+# levers: kill_gold wave_clear start_gold build_cost upgrade_cost
+# multipliers: 0.5 0.75 1.0 1.25 1.5
+# difficulty (enemy-HP mult): 1.00, economy master knob: 1.00
+# games per cell: 20, waves per game: 12, first seed: 1000
+# throughput: 8.076 runs/second (1500 games in 185.75 s)
+# tightening direction: income levers tighten DOWN (reduce mult), cost levers tighten UP (raise mult)
+# SINGLE-LEVER SENSITIVITY — aggregate win rate (mean over 3 strategies)
+# ===========================================================================
+# difficulty = 1.0 (baseline enemy HP), economy master knob = 1.0
+# games per cell = 20, waves per game = 12, first seed = 1000
+# 
+# lever          tighten       0.50    0.75    1.00    1.25    1.50
+# kill_gold      down       1.000   1.000   1.000   1.000   1.000
+# wave_clear     down       0.667   1.000   1.000   1.000   1.000
+# start_gold     down       0.667   1.000   1.000   1.000   1.000
+# build_cost     up         1.000   1.000   1.000   0.000   0.000
+# upgrade_cost   up         1.000   1.000   1.000   1.000   1.000
+# 
+# per-strategy win rate (rows: lever x multiplier; columns: strategy)
+# lever/mult           archer-rush  barracks-block    balanced-mix
+# kill_gold      x0.50            1.000           1.000           1.000
+# kill_gold      x0.75            1.000           1.000           1.000
+# kill_gold      x1.00            1.000           1.000           1.000
+# kill_gold      x1.25            1.000           1.000           1.000
+# kill_gold      x1.50            1.000           1.000           1.000
+# 
+# wave_clear     x0.50            1.000           0.000           1.000
+# wave_clear     x0.75            1.000           1.000           1.000
+# wave_clear     x1.00            1.000           1.000           1.000
+# wave_clear     x1.25            1.000           1.000           1.000
+# wave_clear     x1.50            1.000           1.000           1.000
+# 
+# start_gold     x0.50            1.000           0.000           1.000
+# start_gold     x0.75            1.000           1.000           1.000
+# start_gold     x1.00            1.000           1.000           1.000
+# start_gold     x1.25            1.000           1.000           1.000
+# start_gold     x1.50            1.000           1.000           1.000
+# 
+# build_cost     x0.50            1.000           1.000           1.000
+# build_cost     x0.75            1.000           1.000           1.000
+# build_cost     x1.00            1.000           1.000           1.000
+# build_cost     x1.25            0.000           0.000           0.000
+# build_cost     x1.50            0.000           0.000           0.000
+# 
+# upgrade_cost   x0.50            1.000           1.000           1.000
+# upgrade_cost   x0.75            1.000           1.000           1.000
+# upgrade_cost   x1.00            1.000           1.000           1.000
+# upgrade_cost   x1.25            1.000           1.000           1.000
+# upgrade_cost   x1.50            1.000           1.000           1.000
+# 
+# OVER-GENEROUS LEVER DIAGNOSIS (levers whose 1.0x value is a ~100%%-win plateau)
+# ----------------------------------------------------------------------------
+#   kill_gold      OVER-GENEROUS at 1.0x (100%% win plateau) -> NO break even at 0.5x (needs < 0.5 to break)
+#   wave_clear     OVER-GENEROUS at 1.0x (100%% win plateau) -> breaks out of plateau at multiplier 0.50
+#   start_gold     OVER-GENEROUS at 1.0x (100%% win plateau) -> breaks out of plateau at multiplier 0.50
+#   build_cost     OVER-GENEROUS at 1.0x (100%% win plateau) -> breaks out of plateau at multiplier 1.25
+#   upgrade_cost   OVER-GENEROUS at 1.0x (100%% win plateau) -> NO break even at 1.5x (needs > 1.5 to break)
+lever,multiplier,strategy,num_games,win_rate,tension,diversity,avg_waves_completed,avg_final_core_hp
+kill_gold,0.5,archer-rush,20,1.0,0.0,0.0,12.0,12.0
+kill_gold,0.75,archer-rush,20,1.0,0.0,0.0,12.0,17.0
+kill_gold,1.0,archer-rush,20,1.0,0.0,0.0,12.0,24.0
+kill_gold,1.25,archer-rush,20,1.0,0.0,0.0,12.0,24.0
+kill_gold,1.5,archer-rush,20,1.0,0.0,0.0,12.0,24.0
+wave_clear,0.5,archer-rush,20,1.0,0.0,0.0,12.0,16.0
+wave_clear,0.75,archer-rush,20,1.0,0.0,0.0,12.0,17.0
+wave_clear,1.0,archer-rush,20,1.0,0.0,0.0,12.0,24.0
+wave_clear,1.25,archer-rush,20,1.0,0.0,0.0,12.0,24.0
+wave_clear,1.5,archer-rush,20,1.0,0.0,0.0,12.0,24.0
+start_gold,0.5,archer-rush,20,1.0,1.0,0.0,12.0,4.0
+start_gold,0.75,archer-rush,20,1.0,0.0,0.0,12.0,9.0
+start_gold,1.0,archer-rush,20,1.0,0.0,0.0,12.0,24.0
+start_gold,1.25,archer-rush,20,1.0,0.0,0.0,12.0,25.0
+start_gold,1.5,archer-rush,20,1.0,0.0,0.0,12.0,25.0
+build_cost,0.5,archer-rush,20,1.0,0.0,0.0,12.0,25.0
+build_cost,0.75,archer-rush,20,1.0,0.0,0.0,12.0,19.0
+build_cost,1.0,archer-rush,20,1.0,0.0,0.0,12.0,24.0
+build_cost,1.25,archer-rush,20,0.0,0.0,0.0,9.0,0.0
+build_cost,1.5,archer-rush,20,0.0,0.0,0.0,9.0,0.0
+upgrade_cost,0.5,archer-rush,20,1.0,0.0,0.0,12.0,24.0
+upgrade_cost,0.75,archer-rush,20,1.0,0.0,0.0,12.0,24.0
+upgrade_cost,1.0,archer-rush,20,1.0,0.0,0.0,12.0,24.0
+upgrade_cost,1.25,archer-rush,20,1.0,0.0,0.0,12.0,16.0
+upgrade_cost,1.5,archer-rush,20,1.0,0.0,0.0,12.0,9.0
+kill_gold,0.5,barracks-block,20,1.0,1.0,0.0,12.0,4.0
+kill_gold,0.75,barracks-block,20,1.0,0.0,0.0,12.0,9.0
+kill_gold,1.0,barracks-block,20,1.0,0.0,0.0,12.0,9.0
+kill_gold,1.25,barracks-block,20,1.0,0.0,0.0,12.0,9.0
+kill_gold,1.5,barracks-block,20,1.0,0.0,0.0,12.0,9.0
+wave_clear,0.5,barracks-block,20,0.0,0.0,0.0,10.0,0.0
+wave_clear,0.75,barracks-block,20,1.0,0.0,0.0,12.0,9.0
+wave_clear,1.0,barracks-block,20,1.0,0.0,0.0,12.0,9.0
+wave_clear,1.25,barracks-block,20,1.0,0.0,0.0,12.0,9.0
+wave_clear,1.5,barracks-block,20,1.0,0.0,0.0,12.0,15.0
+start_gold,0.5,barracks-block,20,0.0,0.0,0.0,10.0,0.0
+start_gold,0.75,barracks-block,20,1.0,0.0,0.0,12.0,9.0
+start_gold,1.0,barracks-block,20,1.0,0.0,0.0,12.0,9.0
+start_gold,1.25,barracks-block,20,1.0,0.0,0.0,12.0,15.0
+start_gold,1.5,barracks-block,20,1.0,0.0,0.0,12.0,19.0
+build_cost,0.5,barracks-block,20,1.0,0.0,0.0,12.0,9.0
+build_cost,0.75,barracks-block,20,1.0,0.0,0.0,12.0,9.0
+build_cost,1.0,barracks-block,20,1.0,0.0,0.0,12.0,9.0
+build_cost,1.25,barracks-block,20,0.0,0.0,0.0,3.0,0.0
+build_cost,1.5,barracks-block,20,0.0,0.0,0.0,3.0,0.0
+upgrade_cost,0.5,barracks-block,20,1.0,0.0,0.0,12.0,9.0
+upgrade_cost,0.75,barracks-block,20,1.0,0.0,0.0,12.0,9.0
+upgrade_cost,1.0,barracks-block,20,1.0,0.0,0.0,12.0,9.0
+upgrade_cost,1.25,barracks-block,20,1.0,0.0,0.0,12.0,9.0
+upgrade_cost,1.5,barracks-block,20,1.0,0.0,0.0,12.0,9.0
+kill_gold,0.5,balanced-mix,20,1.0,0.0,0.6,12.0,16.0
+kill_gold,0.75,balanced-mix,20,1.0,0.0,0.66666666666667,12.0,23.0
+kill_gold,1.0,balanced-mix,20,1.0,0.0,0.71428571428571,12.0,24.0
+kill_gold,1.25,balanced-mix,20,1.0,0.0,0.71428571428571,12.0,24.0
+kill_gold,1.5,balanced-mix,20,1.0,0.0,0.66666666666667,12.0,24.0
+wave_clear,0.5,balanced-mix,20,1.0,0.0,0.66666666666667,12.0,19.0
+wave_clear,0.75,balanced-mix,20,1.0,0.0,0.66666666666667,12.0,23.0
+wave_clear,1.0,balanced-mix,20,1.0,0.0,0.71428571428571,12.0,24.0
+wave_clear,1.25,balanced-mix,20,1.0,0.0,0.71428571428571,12.0,24.0
+wave_clear,1.5,balanced-mix,20,1.0,0.0,0.71428571428571,12.0,24.0
+start_gold,0.5,balanced-mix,20,1.0,0.0,0.66666666666667,12.0,13.0
+start_gold,0.75,balanced-mix,20,1.0,0.0,0.71428571428571,12.0,19.0
+start_gold,1.0,balanced-mix,20,1.0,0.0,0.71428571428571,12.0,24.0
+start_gold,1.25,balanced-mix,20,1.0,0.0,0.71428571428571,12.0,25.0
+start_gold,1.5,balanced-mix,20,1.0,0.0,0.71428571428571,12.0,25.0
+build_cost,0.5,balanced-mix,20,1.0,0.0,0.66666666666667,12.0,25.0
+build_cost,0.75,balanced-mix,20,1.0,0.0,0.57142857142857,12.0,24.0
+build_cost,1.0,balanced-mix,20,1.0,0.0,0.71428571428571,12.0,24.0
+build_cost,1.25,balanced-mix,20,0.0,0.0,0.0,9.0,0.0
+build_cost,1.5,balanced-mix,20,0.0,0.0,0.0,9.0,0.0
+upgrade_cost,0.5,balanced-mix,20,1.0,0.0,0.66666666666667,12.0,24.0
+upgrade_cost,0.75,balanced-mix,20,1.0,0.0,0.71428571428571,12.0,24.0
+upgrade_cost,1.0,balanced-mix,20,1.0,0.0,0.71428571428571,12.0,24.0
+upgrade_cost,1.25,balanced-mix,20,1.0,0.0,0.66666666666667,12.0,20.0
+upgrade_cost,1.5,balanced-mix,20,1.0,0.0,0.66666666666667,12.0,11.0

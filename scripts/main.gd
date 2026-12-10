@@ -63,6 +63,16 @@ var core_max_hp: int = BalanceParams.CORE_MAX_HP
 var difficulty: float = 1.0   # enemy HP multiplier
 var economy: float = 1.0      # gold income multiplier (kill + wave-clear reward)
 
+# --- Single-lever economy knobs (also set by the balance harness; 1.0 = baseline).
+# `economy` above scales all income together. These per-lever knobs multiply ON
+# TOP of `economy` so a single-variable sensitivity sweep can hold economy at 1.0
+# and vary exactly one income/expense stream at a time.
+var kill_gold_mult: float = 1.0      # per-kill gold reward multiplier
+var wave_clear_mult: float = 1.0     # wave-clear bonus multiplier
+var start_gold_mult: float = 1.0     # starting-gold multiplier (read once at init)
+var build_cost_mult: float = 1.0     # tower build-cost multiplier
+var upgrade_cost_mult: float = 1.0   # tower upgrade-cost multiplier
+
 # --- Wave composition / escalation
 # Wave composition, escalation, and wave-clear income live in WaveDB
 # (scripts/wave_db.gd) — the single source of truth. The boss cadence, density
@@ -385,7 +395,7 @@ func _apply_hit(target: Enemy, center: Vector2, damage: float, pierce: float, sp
 
 func _register_kill(e: Enemy) -> void:
 	total_kills += 1
-	var reward: int = int(round(float(e.kill_reward) * economy))
+	var reward: int = int(round(float(e.kill_reward) * economy * kill_gold_mult))
 	gold += reward
 	enemy_killed.emit(reward, e.travelled)
 
@@ -412,7 +422,7 @@ func _check_wave_completion() -> void:
 		return
 	_wave_active = false
 	waves_completed += 1
-	gold += int(round(float(WaveDB.wave_clear_reward(wave)) * economy))
+	gold += int(round(float(WaveDB.wave_clear_reward(wave)) * economy * wave_clear_mult))
 	wave_completed.emit(wave)
 	if wave >= total_waves:
 		state = STATE_VICTORY
@@ -443,7 +453,7 @@ func place_tower(cell: Vector2i, type_id: String = "archer") -> Tower:
 		return null
 	if not TowerDB.has_type(type_id):
 		return null
-	var cost: int = TowerDB.build_cost(type_id)
+	var cost: int = int(round(float(TowerDB.build_cost(type_id)) * build_cost_mult))
 	if gold < cost:
 		return null
 	if grid_occupied.has(cell):
@@ -455,6 +465,7 @@ func place_tower(cell: Vector2i, type_id: String = "archer") -> Tower:
 	t.name = "Tower"
 	t.headless = manual_step
 	t.setup(type_id)
+	t.invested = cost   # reflect the actual (possibly multiplied) build cost for sell refunds
 	t.position = pos
 	add_child(t)
 	towers.append(t)
@@ -470,7 +481,7 @@ func upgrade_tower(t: Tower) -> bool:
 		return false
 	if t.level >= TowerDB.max_level(t.type_id):
 		return false
-	var cost: int = TowerDB.upgrade_cost(t.type_id, t.level)
+	var cost: int = int(round(float(TowerDB.upgrade_cost(t.type_id, t.level)) * upgrade_cost_mult))
 	if gold < cost:
 		return false
 	gold -= cost
