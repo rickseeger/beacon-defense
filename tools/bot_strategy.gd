@@ -222,10 +222,14 @@ func _upgrade(game: Node, type_ids: Array) -> int:
 func _sell(game: Node, tower) -> int:
 	if tower == null:
 		return 0
+	# Capture identity BEFORE sell_tower: sell_tower frees the tower immediately
+	# (headless-sim safe), so any field read after the call touches freed memory.
+	var tid: String = tower.type_id
+	var lvl: int = tower.level
 	var refund: int = game.sell_tower(tower)
 	_record("sell", refund > 0, {
-		"type": tower.type_id,
-		"level": tower.level,
+		"type": tid,
+		"level": lvl,
 		"refund": refund,
 		"gold_before": game.gold - refund,
 		"gold_after": game.gold,

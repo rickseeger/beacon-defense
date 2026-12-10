@@ -58,6 +58,10 @@ const BLOCKER_OFFSETS: Array = [
 var gold: int = 100
 var core_max_hp: int = 20
 
+# --- Balance tuning knobs (set by the balance harness; 1.0 = baseline).
+var difficulty: float = 1.0   # enemy HP multiplier
+var economy: float = 1.0      # gold income multiplier (kill + wave-clear reward)
+
 # --- Wave composition / escalation
 # Wave composition, escalation, and wave-clear income live in WaveDB
 # (scripts/wave_db.gd) — the single source of truth. The boss cadence, density
@@ -127,6 +131,7 @@ func _ready() -> void:
 	core_node.position = CORE_POS
 	core_node.max_hp = core_max_hp
 	core_node.hp = core_max_hp
+	core_node.headless = manual_step
 	core_node.destroyed.connect(_on_core_destroyed)
 	add_child(core_node)
 
@@ -141,7 +146,8 @@ func _ready() -> void:
 	if not manual_step:
 		start_wave(1)
 
-	queue_redraw()
+	if not manual_step:
+		queue_redraw()
 
 
 func _draw() -> void:
@@ -231,6 +237,9 @@ func spawn_enemy(type_id: String = "grunt") -> Enemy:
 	var e: Enemy = EnemyScript.new()
 	e.name = "Enemy"
 	e.setup_role(type_id, curve)
+	if difficulty != 1.0:
+		e.hp *= difficulty
+		e.max_hp = e.hp
 	add_child(e)
 	enemies.append(e)
 	enemy_spawned.emit()
@@ -378,7 +387,7 @@ func _apply_hit(target: Enemy, center: Vector2, damage: float, pierce: float, sp
 
 func _register_kill(e: Enemy) -> void:
 	total_kills += 1
-	var reward: int = e.kill_reward
+	var reward: int = int(round(float(e.kill_reward) * economy))
 	gold += reward
 	enemy_killed.emit(reward, e.travelled)
 
@@ -405,7 +414,7 @@ func _check_wave_completion() -> void:
 		return
 	_wave_active = false
 	waves_completed += 1
-	gold += WaveDB.wave_clear_reward(wave)
+	gold += int(round(float(WaveDB.wave_clear_reward(wave)) * economy))
 	wave_completed.emit(wave)
 	if wave >= total_waves:
 		state = STATE_VICTORY
@@ -446,6 +455,7 @@ func place_tower(cell: Vector2i, type_id: String = "archer") -> Tower:
 		return null
 	var t: Tower = TowerScript.new()
 	t.name = "Tower"
+	t.headless = manual_step
 	t.setup(type_id)
 	t.position = pos
 	add_child(t)
@@ -482,10 +492,10 @@ func sell_tower(t: Tower) -> int:
 	towers.erase(t)
 	for b in t.blockers:
 		if is_instance_valid(b):
-			b.queue_free()
+			b.free()
 	t.blockers.clear()
 	gold += refund
-	t.queue_free()
+	t.free()
 	return refund
 
 
@@ -500,7 +510,7 @@ func _screen_to_cell(pos: Vector2) -> Vector2i:
 
 
 func _update_hud() -> void:
-	if hud == null:
+	if hud == null or manual_step:
 		return
 	hud.text = "Wave %d/%d   Gold %d   Core %d/%d   Kills %d   Leaks %d   Towers %d   [%s]" % [
 		wave, total_waves, gold, core_node.hp, core_node.max_hp, total_kills, total_leaks,

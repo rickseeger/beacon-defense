@@ -1,0 +1,69 @@
+G29 Beacon Defense - balance smoke-test report (node14)
+==================================================
+generated: 2026-12-10T17:53:39
+grid: 5 strategies x 3 difficulty x 3 economy = 45 cells
+games per cell: 20   waves per game: 20   first seed: 1000
+
+THROUGHPUT: 2.647 runs/second  (900 games in 340.05 s)
+
+Axes:
+  difficulty (enemy-HP multiplier): easy=0.8  normal=1.0  hard=1.3
+  economy (gold-income multiplier):  low=0.7  normal=1.0  high=1.5
+
+Metrics per cell (headline values):
+  win_rate  = win_rate_vs_wave.win_rate (fraction of games won)
+  tension   = tension.tension (near-loss runs that still win)
+  density   = decision_density.decision_density (decisions per game-minute)
+  diversity = strategy_diversity.diversity (1 - dominant tower fraction)
+  break     = difficulty_curve_shape.break_wave (first wave below 50% reach)
+  steep     = difficulty_curve_shape.steepness (avg per-wave reach drop)
+
+strategy          diff     econ    games  win_rate  tension  density  diversity  break  steep
+----------------  -------  ------  -----  --------  -------  -------  ---------  -----  -----
+archer-rush       easy     low        20     1.000    0.000    21.71      0.000     -1  0.000
+archer-rush       easy     normal     20     1.000    0.000    29.96      0.000     -1  0.000
+archer-rush       easy     high       20     1.000    0.000    33.07      0.000     -1  0.000
+archer-rush       normal   low        20     1.000    0.000    21.69      0.000     -1  0.000
+archer-rush       normal   normal     20     1.000    0.000    29.94      0.000     -1  0.000
+archer-rush       normal   high       20     1.000    0.000    33.04      0.000     -1  0.000
+archer-rush       hard     low        20     1.000    0.000    21.64      0.000     -1  0.000
+archer-rush       hard     normal     20     1.000    0.000    29.89      0.000     -1  0.000
+archer-rush       hard     high       20     1.000    0.000    32.99      0.000     -1  0.000
+mage-focus        easy     low        20     1.000    0.000    12.66      0.000     -1  0.000
+mage-focus        easy     normal     20     1.000    0.000    19.27      0.000     -1  0.000
+mage-focus        easy     high       20     1.000    0.000    29.18      0.000     -1  0.000
+mage-focus        normal   low        20     1.000    0.000    12.65      0.000     -1  0.000
+mage-focus        normal   normal     20     1.000    0.000    19.26      0.000     -1  0.000
+mage-focus        normal   high       20     1.000    0.000    29.15      0.000     -1  0.000
+mage-focus        hard     low        20     1.000    0.000    12.57      0.000     -1  0.000
+mage-focus        hard     normal     20     1.000    0.000    19.14      0.000     -1  0.000
+mage-focus        hard     high       20     1.000    0.000    29.06      0.000     -1  0.000
+artillery-siege   easy     low        20     0.000    0.000     3.14      0.000     10  0.053
+artillery-siege   easy     normal     20     0.000    0.000     6.42      0.000     11  0.053
+artillery-siege   easy     high       20     0.000    0.000    13.83      0.000     12  0.053
+artillery-siege   normal   low        20     0.000    0.000     3.12      0.000     10  0.053
+artillery-siege   normal   normal     20     0.000    0.000     6.42      0.000     11  0.053
+artillery-siege   normal   high       20     0.000    0.000    13.75      0.000     12  0.053
+artillery-siege   hard     low        20     0.000    0.000     2.76      0.000      9  0.053
+artillery-siege   hard     normal     20     0.000    0.000     6.37      0.000     11  0.053
+artillery-siege   hard     high       20     0.000    0.000    13.64      0.000     12  0.053
+barracks-block    easy     low        20     0.000    0.000     1.88      0.000      8  0.053
+barracks-block    easy     normal     20     0.000    0.000     3.15      0.000     12  0.053
+barracks-block    easy     high       20     0.000    0.000     6.54      0.000     12  0.053
+barracks-block    normal   low        20     0.000    0.000     1.13      0.000      8  0.053
+barracks-block    normal   normal     20     0.000    0.000     3.53      0.000     12  0.053
+barracks-block    normal   high       20     0.000    0.000     5.51      0.000     12  0.053
+barracks-block    hard     low        20     0.000    0.000     1.03      0.000      7  0.053
+barracks-block    hard     normal     20     0.000    0.000     3.27      0.000     11  0.053
+barracks-block    hard     high       20     0.000    0.000     3.76      0.000     11  0.053
+balanced-mix      easy     low        20     1.000    0.000    13.14      0.750     -1  0.000
+balanced-mix      easy     normal     20     1.000    0.000    18.36      0.737     -1  0.000
+balanced-mix      easy     high       20     1.000    0.000    26.93      0.741     -1  0.000
+balanced-mix      normal   low        20     1.000    0.000    13.10      0.750     -1  0.000
+balanced-mix      normal   normal     20     1.000    0.000    18.28      0.737     -1  0.000
+balanced-mix      normal   high       20     1.000    0.000    26.83      0.741     -1  0.000
+balanced-mix      hard     low        20     1.000    0.000    13.05      0.750     -1  0.000
+balanced-mix      hard     normal     20     1.000    0.000    18.18      0.737     -1  0.000
+balanced-mix      hard     high       20     1.000    0.000    26.66      0.741     -1  0.000
+
+VALIDATION: all 45 cells produced finite, populated values for all five metrics.

@@ -62,10 +62,10 @@ const START_GOLD := 100
 ## Run `num_games` full games (waves 1..total_waves) with `bot` (a BalanceBot),
 ## each game seeded first_seed + i. Returns the full JSON-able report Dictionary.
 ## Pure: performs no file I/O, so tests can call it directly.
-func run_batch(scene_root: Node, num_games: int, total_waves: int, first_seed: int, bot) -> Dictionary:
+func run_batch(scene_root: Node, num_games: int, total_waves: int, first_seed: int, bot, difficulty: float = 1.0, economy: float = 1.0) -> Dictionary:
 	var runs: Array = []
 	for i in range(num_games):
-		runs.append(_run_one(scene_root, i, total_waves, first_seed + i, bot))
+		runs.append(_run_one(scene_root, i, total_waves, first_seed + i, bot, difficulty, economy))
 	var summary: Dictionary = _summarize(runs, total_waves, num_games, first_seed, bot)
 	return {
 		"meta": {
@@ -76,20 +76,24 @@ func run_batch(scene_root: Node, num_games: int, total_waves: int, first_seed: i
 			"num_games": num_games,
 			"total_waves": total_waves,
 			"first_seed": first_seed,
+			"difficulty": difficulty,
+			"economy": economy,
 		},
 		"runs": runs,
 		"summary": summary,
 	}
 
 
-func _run_one(scene_root: Node, run_index: int, total_waves: int, seed: int, bot) -> Dictionary:
+func _run_one(scene_root: Node, run_index: int, total_waves: int, seed: int, bot, difficulty: float = 1.0, economy: float = 1.0) -> Dictionary:
 	bot.setup(seed)
 
 	var g: Node = MainScript.new()
 	g.manual_step = true
 	scene_root.add_child(g)
 	g.state = g.STATE_PLAYING
-	g.gold = START_GOLD
+	g.difficulty = difficulty
+	g.economy = economy
+	g.gold = int(round(float(START_GOLD) * economy))
 	g.total_waves = total_waves
 	g.start_wave(1)
 

@@ -46,11 +46,18 @@ func update(delta: float, enemies: Array) -> Enemy:
 	if attack_cooldown <= 0.0:
 		engaged.take_damage(damage, 0.0)
 		attack_cooldown = attack_interval
-	# The engaged enemy fights back.
+	# The engaged enemy fights back. Capture the enemy's counterattack stats
+	# BEFORE dealing the return hit: a lethal counterattack kills this blocker
+	# and clears `engaged` (see take_damage), so re-reading `engaged` afterwards
+	# would dereference null.
 	engaged.attack_cooldown -= delta
 	if engaged.attack_cooldown <= 0.0:
-		take_damage(engaged.attack_damage)
-		engaged.attack_cooldown = engaged.attack_interval
+		var counter_damage: float = engaged.attack_damage
+		var counter_interval: float = engaged.attack_interval
+		take_damage(counter_damage)
+		if not alive:
+			return null
+		engaged.attack_cooldown = counter_interval
 	return engaged
 
 

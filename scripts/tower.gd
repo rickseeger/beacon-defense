@@ -11,6 +11,9 @@ var type_id: String = "archer"
 var level: int = 1
 var invested: int = 0
 
+## Set by the game controller in headless sim mode; suppresses queue_redraw.
+var headless: bool = false
+
 # --- Ranged stat fields (archer / mage / artillery) ---
 var damage: float = 0.0
 var range: float = 0.0
@@ -60,7 +63,8 @@ func _apply_tier(lvl: int) -> void:
 	blocker_attack_interval = float(s.get("blocker_attack_interval", 1.0))
 	block_radius = float(s.get("block_radius", 0.0))
 	respawn_interval = float(s.get("respawn_interval", 0.0))
-	queue_redraw()
+	if not headless:
+		queue_redraw()
 
 
 ## Move to `new_level` and record the gold paid for that upgrade.

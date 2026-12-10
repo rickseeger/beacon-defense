@@ -9,6 +9,10 @@ signal destroyed
 var hp: int = 20
 var max_hp: int = 20
 
+## Set by the game controller in headless sim mode; suppresses queue_redraw so
+## long batches do not fill the deferred message queue.
+var headless: bool = false
+
 # Guards the destroyed signal so it fires exactly once — the moment the core
 # reaches zero — even if further damage arrives in the same tick.
 var _destroyed: bool = false
@@ -23,7 +27,8 @@ func take_damage(d: int) -> void:
 	if hp <= 0:
 		_destroyed = true
 		destroyed.emit()
-	queue_redraw()
+	if not headless:
+		queue_redraw()
 
 
 func _draw() -> void:
