@@ -26,7 +26,10 @@ its life reaches zero) are implemented as pure, headless-tested game logic. Towe
 each have three upgrade tiers and a sell action returning a documented refund fraction;
 enemies have distinct health/armor/speed/core-damage stats and role-specific behavior
 (fast, armored, flying, boss). Rendering is placeholder shapes only; real art comes
-later. The balance harness and the Android build are still ahead.
+later. A headless balance harness now plays the game thousands of times with a
+scripted archer bot, records a per-run log, and emits a win-rate-vs-wave table
+(node10); bot strategies (node11) and metrics (node12) build on that run-log
+schema. The Android build is still ahead.
 
 ## The four tower types (game logic)
 
@@ -106,6 +109,72 @@ hits zero.
 
 Writes /tmp/g29_shot.png.
 
+## Balance harness (node10)
+
+A headless simulation driver plays the *real* tower/enemy/wave/loop logic end to
+end — no rendering, no shortcuts — with a scripted bot, and records a per-run log
+plus a win-rate-vs-wave table.
+
+    # run 100 full games (waves 1..20) with the greedy archer bot:
+    godot --headless --path . --script res://tools/balance_harness.gd -- --games 100
+
+    # a quick 8-wave batch, printing every run line:
+    godot --headless --path . --script res://tools/balance_harness.gd -- --games 5 --waves 8 --verbose
+
+    # cap the bot's build budget (probe the difficulty cliff as towers shrink):
+    godot --headless --path . --script res://tools/balance_harness.gd -- --games 20 --cells 4
+
+Flags (all optional): `--games N` (default 100), `--waves W` (default 20),
+`--seed S` (first-game seed; game *i* uses S+i), `--cells C` (build only the
+first C on-path cells), `--out DIR` (default `res://balance-results`),
+`--verbose`.
+
+Outputs `balance-results/balance_run.json` (full report) and
+`balance-results/balance_run.csv` (one row per run), and prints the
+win-rate-vs-wave table to stdout.
+
+### The scripted bot
+
+The node10 bot is a greedy archer strategy: build archers at a fixed set of
+on-path grid cells (tried in a per-seed shuffled order), upgrade whenever
+affordable, buy another archer whenever gold allows, never sell. It is
+deterministic for a given seed. Node11 adds more bots against the same
+`setup(seed)` / `step(game)` interface in `tools/balance_bot.gd`.
+
+### The run-log schema (stable interface for node11 + node12)
+
+The JSON report (`tools/balance_engine.gd` documents every field) has this shape:
+
+    meta.schema_version, meta.strategy, meta.num_games, meta.total_waves, meta.first_seed
+    runs[]:
+      run, seed                          run index and its seed
+      outcome                            "win" | "loss"
+      final_wave                         highest wave reached (>=0)
+      waves_completed                    waves fully cleared
+      total_kills, total_leaks           cumulative
+      final_gold, final_core_hp          terminal economy/core state
+      towers_built, towers_upgraded      cumulative build/upgrade actions
+      towers_final                       towers standing at run end
+      steps                              simulation ticks elapsed
+      core_life_history[]                [{wave, core_hp}] core HP after each wave
+      wave_history[]                     per-wave snapshot {wave, core_hp, gold,
+                                         kills, leaks, towers, towers_built,
+                                         towers_upgraded}
+    summary.wins, summary.losses, summary.win_rate        (win_rate in [0,1])
+    summary.win_rate_by_wave[]            [{wave, reached, reached_rate, cleared,
+                                         cleared_rate}]  reached_rate is the
+                                         headline survival curve
+
+Do not rename these fields without updating node11 and node12.
+
+### Automated test
+
+    godot --headless --path . --script res://tests/test_balance_harness.gd
+
+Asserts the driver yields N valid rows, outcomes in {win, loss}, `final_wave >= 0`,
+and a win rate that is a real number in [0,1] — over both a win batch (archer bot)
+and a loss batch (no-build bot).
+
 ## Project layout
 
     project.godot            engine config
@@ -122,3 +191,8 @@ Writes /tmp/g29_shot.png.
     tests/test_runner.gd     headless test suite
     tools/headless_sim.gd    headless wave simulator + logger
     tools/screenshot.gd      software-GL screenshot capture
+    tools/balance_bot.gd     scripted bot (archer strategy; node11 extends)
+    tools/balance_engine.gd  harness core: batch runs, run-log schema, summary
+    tools/balance_harness.gd CLI driver (godot --headless --script ...)
+    tests/test_balance_harness.gd  contract test for the harness
+    balance-results/         committed 100-game run (JSON + CSV)
