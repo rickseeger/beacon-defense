@@ -1,0 +1,67 @@
+{
+	"first_seed": 1100,
+	"node_id": 11,
+	"strategies": {
+		"archer-rush": {
+			"final_wave": 20,
+			"n_actions": 185,
+			"n_build": 64,
+			"n_sell": 0,
+			"n_upgrade": 121,
+			"outcome": "win",
+			"towers_by_type": {
+				"archer": 64
+			}
+		},
+		"artillery-siege": {
+			"final_wave": 10,
+			"n_actions": 20,
+			"n_build": 8,
+			"n_sell": 0,
+			"n_upgrade": 12,
+			"outcome": "loss",
+			"towers_by_type": {
+				"artillery": 8
+			}
+		},
+		"balanced-mix": {
+			"final_wave": 20,
+			"n_actions": 118,
+			"n_build": 42,
+			"n_sell": 4,
+			"n_upgrade": 72,
+			"outcome": "win",
+			"towers_by_type": {
+				"archer": 9,
+				"artillery": 10,
+				"barracks": 9,
+				"mage": 10
+			}
+		},
+		"barracks-block": {
+			"final_wave": 11,
+			"n_actions": 27,
+			"n_build": 11,
+			"n_sell": 0,
+			"n_upgrade": 16,
+			"outcome": "loss",
+			"towers_by_type": {
+				"barracks": 11
+			}
+		},
+		"mage-focus": {
+			"final_wave": 20,
+			"n_actions": 119,
+			"n_build": 40,
+			"n_sell": 0,
+			"n_upgrade": 79,
+			"outcome": "win",
+			"towers_by_type": {
+				"mage": 40
+			}
+		}
+	},
+	"test": "bot_strategy_library",
+	"total_waves": 20,
+	"tree_id": "G29"
+}

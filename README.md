@@ -176,6 +176,35 @@ Asserts the driver yields N valid rows, outcomes in {win, loss}, `final_wave >= 
 and a win rate that is a real number in [0,1] — over both a win batch (archer bot)
 and a loss batch (no-build bot).
 
+## Bot strategies (node11)
+
+`tools/bot_strategy.gd` is the base class for a library of distinct bot-player
+strategies, each observing the same game-state interface the balance-harness
+driver uses and returning game-legal build/sell/upgrade actions. Five strategies
+ship (one file each under `tools/strategies/`):
+
+| Strategy        | Policy                                                              |
+|-----------------|---------------------------------------------------------------------|
+| archer-rush     | flood the path with cheap archers, upgrade greedily, never sell     |
+| mage-focus      | armor-piercing splash mages only                                    |
+| artillery-siege | save for slow-firing AoE artillery (cannot shoot flying enemies)    |
+| barracks-block  | blocking soldiers on the path; no ranged towers (flying walks past) |
+| balanced-mix    | all four types in rotation plus rebalancing sells                   |
+
+Every strategy places towers only on on-path cells (center within ~22px of the
+path), pays TowerDB's real costs, upgrades within the tier cap, and sells only
+its own live towers. Each action is recorded with the game controller's own
+accept/reject answer — the single source of truth for legality.
+
+Run the contract test (one full headless game per strategy, asserting every
+emitted action is legal and the tower-type distribution differs measurably
+across strategies):
+
+    godot --headless --path . --script res://tests/test_bot_strategies.gd
+
+It writes `test-results/node11_bot_strategies.json` (per-strategy outcome, final
+wave, tower composition, and build/upgrade/sell counts).
+
 ## Balance metrics (node12)
 
 `tools/balance_metrics.gd` implements the five balance metrics as pure functions
@@ -211,9 +240,13 @@ real batch through the engine):
     tests/test_runner.gd     headless test suite
     tools/headless_sim.gd    headless wave simulator + logger
     tools/screenshot.gd      software-GL screenshot capture
-    tools/balance_bot.gd     scripted bot (archer strategy; node11 extends)
+    tools/balance_bot.gd     scripted archer bot (node10; node11 adds a library)
     tools/balance_engine.gd  harness core: batch runs, run-log schema, summary
     tools/balance_harness.gd CLI driver (godot --headless --script ...)
+    tools/bot_strategy.gd    bot-strategy base class (on-path cells, action log)
+    tools/bot_library.gd     strategy registry (five strategies)
+    tools/strategies/        archer-rush, mage-focus, artillery-siege, barracks-block, balanced-mix
+    tests/test_bot_strategies.gd  bot-strategy legality + diversity contract test
     tools/balance_metrics.gd five balance metrics as pure functions (node12)
     tests/test_balance_harness.gd  contract test for the harness
     tests/test_balance_metrics.gd  metrics contract test (synthetic + real batch)
