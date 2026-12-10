@@ -69,6 +69,12 @@ func _run_all() -> void:
 	test_wave_clear_income_credited()
 	test_kill_and_wave_clear_income_sum()
 	test_core_ends_run_exactly_at_zero()
+	test_hud_structure()
+	test_hud_labels_track_state()
+	test_hud_build_control_reaches_economy()
+	test_hud_upgrade_sell_controls()
+	test_hud_unified_input_translation()
+	test_hud_update_wiring()
 
 
 # ---------------------------------------------------------------------------
@@ -691,4 +697,139 @@ func test_core_ends_run_exactly_at_zero() -> void:
 	_check(went_game_over, "run ended")
 	_check(game_over_at_zero, "game over fired in the exact tick the core hit zero")
 	_check(not ever_playing_with_zero_hp, "never continued playing after the core hit zero")
+	g.queue_free()
+
+
+# ---------------------------------------------------------------------------
+# Node 6: in-game HUD (build/upgrade/sell controls, live gold/wave/core, input)
+# ---------------------------------------------------------------------------
+
+func test_hud_structure() -> void:
+	print("TEST: HUD is a Control layer with state labels and tower controls")
+	var g = _new_game()
+	_check(g.hud != null, "main creates a HUD node")
+	_check(g.hud is Control, "HUD is a Control node")
+	_check(g.hud_layer != null and g.hud_layer is CanvasLayer, "HUD sits on a CanvasLayer (drawn above the world)")
+	_check(g.hud.gold_label != null, "HUD has a gold label")
+	_check(g.hud.wave_label != null, "HUD has a wave label")
+	_check(g.hud.core_label != null, "HUD has a core-life label")
+	_check(g.hud.status_label != null, "HUD has a status label")
+	_check(g.hud.build_buttons.size() == 4, "HUD has 4 tower build buttons")
+	for tid in ["archer", "mage", "artillery", "barracks"]:
+		_check(g.hud.build_buttons.has(tid), "HUD has a '%s' build button" % tid)
+	_check(g.hud.upgrade_button != null, "HUD has an upgrade button")
+	_check(g.hud.sell_button != null, "HUD has a sell button")
+	_check(g.hud.selection_panel != null, "HUD has a tower selection panel")
+	g.queue_free()
+
+
+func test_hud_labels_track_state() -> void:
+	print("TEST: HUD labels reflect live game state (gold / wave / core-life)")
+	var g = _new_game()
+	g.state = g.STATE_PLAYING
+	g.gold = 432
+	g.wave = 7
+	g.total_waves = 20
+	g.total_kills = 13
+	g.total_leaks = 2
+	g.core_node.hp = 19
+	g.core_node.max_hp = 25
+	g.hud.refresh_from_game(g)
+	_check(g.hud.gold_label.text == "Gold 432", "gold label shows live gold")
+	_check(g.hud.wave_label.text == "Wave 7/20", "wave label shows wave/total")
+	_check(g.hud.core_label.text == "Core 19/25", "core label shows core hp/max")
+	_check(g.hud.status_label.text == "Kills 13  Leaks 2  Towers 0", "status label shows kills/leaks/towers")
+	g.queue_free()
+
+
+func test_hud_build_control_reaches_economy() -> void:
+	print("TEST: HUD build control places a tower and debits gold")
+	var g = _new_game()
+	g.state = g.STATE_PLAYING
+	g.gold = 1000
+	g.hud.headless = false
+	var gold_before: int = g.gold
+	g.hud.select_build_type("archer")
+	g.hud._handle_primary(Vector2(140.0, 100.0))  # cell (3, 2)
+	_check(g.towers.size() == 1, "HUD build placed one tower")
+	_check(g.grid_occupied.has(Vector2i(3, 2)), "tower recorded in the grid at (3,2)")
+	_check(g.gold == gold_before - TowerDBScript.build_cost("archer"), "gold debited by archer build cost")
+	g.queue_free()
+
+
+func test_hud_upgrade_sell_controls() -> void:
+	print("TEST: HUD upgrade and sell buttons reach the economy")
+	var g = _new_game()
+	g.state = g.STATE_PLAYING
+	g.gold = 1000
+	g.hud.headless = false
+	var t = g.place_tower(Vector2i(3, 2), "archer")
+	_check(t != null, "tower built for the test")
+	g.hud.selected_tower = t
+	g.hud._update_selection_panel()
+	_check(g.hud.selection_panel.visible, "selection panel shown for a selected tower")
+	var gold_before_up: int = g.gold
+	g.hud._on_upgrade_pressed()
+	_check(t.level == 2, "upgrade button raised the tower to level 2")
+	_check(g.gold == gold_before_up - TowerDBScript.upgrade_cost("archer", 1), "upgrade debited the tier1->2 cost")
+	var refund: int = t.sell_refund()
+	var gold_before_sell: int = g.gold
+	g.hud._on_sell_pressed()
+	_check(g.towers.is_empty(), "sell button removed the tower")
+	_check(g.gold == gold_before_sell + refund, "sell credited the refund")
+	_check(not is_instance_valid(t), "sold tower node was freed")
+	g.queue_free()
+
+
+func test_hud_unified_input_translation() -> void:
+	print("TEST: mouse and touch input both translate to HUD grid actions")
+	var g = _new_game()
+	g.state = g.STATE_PLAYING
+	g.gold = 1000
+	g.hud.headless = false
+	g.hud.select_build_type("archer")
+
+	# Left mouse click on an empty cell builds.
+	var left := InputEventMouseButton.new()
+	left.button_index = MOUSE_BUTTON_LEFT
+	left.pressed = true
+	left.position = Vector2(140.0, 100.0)
+	g.hud._unhandled_input(left)
+	_check(g.towers.size() == 1, "left mouse click built a tower")
+
+	# Right mouse click on the occupied cell sells.
+	var right := InputEventMouseButton.new()
+	right.button_index = MOUSE_BUTTON_RIGHT
+	right.pressed = true
+	right.position = Vector2(140.0, 100.0)
+	g.hud._unhandled_input(right)
+	_check(g.towers.is_empty(), "right mouse click sold the tower")
+
+	# Screen touch on an empty cell builds (same primary path).
+	var touch := InputEventScreenTouch.new()
+	touch.pressed = true
+	touch.position = Vector2(140.0, 100.0)
+	g.hud._unhandled_input(touch)
+	_check(g.towers.size() == 1, "screen touch built a tower")
+
+	# Screen touch on the occupied cell selects the tower (upgrade/sell panel).
+	var touch2 := InputEventScreenTouch.new()
+	touch2.pressed = true
+	touch2.position = Vector2(140.0, 100.0)
+	g.hud._unhandled_input(touch2)
+	_check(g.hud.selected_tower == g.towers[0], "touch on occupied cell selects the tower")
+	g.queue_free()
+
+
+func test_hud_update_wiring() -> void:
+	print("TEST: main._update_hud refreshes the HUD from live game state")
+	var g = _new_game()
+	g.state = g.STATE_PLAYING
+	g.gold = 777
+	g.wave = 3
+	g.core_node.hp = 12
+	g._update_hud()
+	_check(g.hud.gold_label.text == "Gold 777", "_update_hud refreshes the gold label")
+	_check(g.hud.wave_label.text == "Wave 3/20", "_update_hud refreshes the wave label")
+	_check(g.hud.core_label.text == "Core 12/25", "_update_hud refreshes the core-life label")
 	g.queue_free()

@@ -20,6 +20,7 @@ const TowerScript := preload("res://scripts/tower.gd")
 const ProjectileScript := preload("res://scripts/projectile.gd")
 const BlockerScript := preload("res://scripts/blocker.gd")
 const CoreScript := preload("res://scripts/core.gd")
+const HudScript := preload("res://scripts/hud.gd")
 
 # --- Fixed winding path (polyline). Spawn is off-screen left; core is bottom-right.
 const PATH_POINTS: Array = [
@@ -108,10 +109,8 @@ var _wave_active: bool = false
 
 var grid_occupied: Dictionary = {}
 
-# Currently selected tower type for interactive placement (1..4 keys).
-var selected_type: String = "archer"
-
-var hud: Label
+var hud: Hud
+var hud_layer: CanvasLayer
 
 
 func _ready() -> void:
@@ -135,13 +134,17 @@ func _ready() -> void:
 	core_node.destroyed.connect(_on_core_destroyed)
 	add_child(core_node)
 
-	hud = Label.new()
-	hud.name = "HUD"
-	hud.position = Vector2(12.0, 8.0)
-	hud.add_theme_font_size_override("font_size", 16)
-	add_child(hud)
+	hud_layer = CanvasLayer.new()
+	hud_layer.name = "HUDLayer"
+	hud_layer.layer = 10
+	add_child(hud_layer)
 
-	set_process_unhandled_input(true)
+	hud = HudScript.new()
+	hud.name = "HUD"
+	hud.game = self
+	hud.headless = manual_step
+	hud_layer.add_child(hud)
+	hud.refresh_from_game(self)
 
 	if not manual_step:
 		start_wave(1)
@@ -170,32 +173,9 @@ func _process(delta: float) -> void:
 		_update_hud()
 
 
-func _unhandled_input(event: InputEvent) -> void:
-	if state != STATE_PLAYING and state != STATE_READY:
-		return
-	if event is InputEventKey and event.pressed:
-		var idx := _key_to_type_index(event)
-		if idx >= 0:
-			selected_type = TowerDB.types()[idx]
-			return
-	if event is InputEventMouseButton and event.pressed:
-		var cell := _screen_to_cell(event.position)
-		if event.button_index == MOUSE_BUTTON_LEFT:
-			if grid_occupied.has(cell):
-				upgrade_tower(grid_occupied[cell])
-			else:
-				place_tower(cell, selected_type)
-		elif event.button_index == MOUSE_BUTTON_RIGHT:
-			if grid_occupied.has(cell):
-				sell_tower(grid_occupied[cell])
-
-
-func _key_to_type_index(event: InputEventKey) -> int:
-	var keys: Array = [KEY_1, KEY_2, KEY_3, KEY_4]
-	for i in range(keys.size()):
-		if event.keycode == keys[i]:
-			return i
-	return -1
+## Interactive input (mouse/touch/keys) is handled by the HUD control layer
+## (scripts/hud.gd), which routes actions back through place_tower /
+## upgrade_tower / sell_tower below. The headless tick path is unaffected.
 
 
 # ---------------------------------------------------------------------------
@@ -212,7 +192,8 @@ func tick(delta: float) -> void:
 	_update_ranged_towers(delta)
 	_update_projectiles(delta)
 	_check_wave_completion()
-	_update_hud()
+	if not manual_step:
+		_update_hud()
 
 
 func _update_spawning(delta: float) -> void:
@@ -503,16 +484,14 @@ func sell_tower(t: Tower) -> int:
 # HUD / helpers
 # ---------------------------------------------------------------------------
 
-func _screen_to_cell(pos: Vector2) -> Vector2i:
+## Grid cell containing a screen/world position (used by the HUD for placement).
+func cell_at(pos: Vector2) -> Vector2i:
 	var x := int(floor(pos.x / GRID_CELL))
 	var y := int(floor(pos.y / GRID_CELL))
 	return Vector2i(x, y)
 
 
 func _update_hud() -> void:
-	if hud == null or manual_step:
+	if hud == null:
 		return
-	hud.text = "Wave %d/%d   Gold %d   Core %d/%d   Kills %d   Leaks %d   Towers %d   [%s]" % [
-		wave, total_waves, gold, core_node.hp, core_node.max_hp, total_kills, total_leaks,
-		towers.size(), selected_type
-	]
+	hud.refresh_from_game(self)

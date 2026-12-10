@@ -29,7 +29,11 @@ enemies have distinct health/armor/speed/core-damage stats and role-specific beh
 later. A headless balance harness now plays the game thousands of times with a
 scripted archer bot, records a per-run log, and emits a win-rate-vs-wave table
 (node10); bot strategies (node11) and metrics (node12) build on that run-log
-schema. The Android build is still ahead.
+schema. An in-game HUD (node6) layers Control nodes over the world on a
+CanvasLayer: live gold/wave/core-life labels plus build/upgrade/sell
+controls that drive the same place_tower/upgrade_tower/sell_tower entry
+points the bots use, with unified mouse + touch input (no OS-specific code).
+The Android build is still ahead.
 
 ## The four tower types (game logic)
 
@@ -240,6 +244,7 @@ real batch through the engine):
     scripts/projectile.gd    projectile (homes, resolves impact via controller)
     scripts/blocker.gd       barracks soldier (blocks and fights enemies)
     scripts/core.gd          crystal core (HP + destroy signal)
+    scripts/hud.gd           in-game HUD (labels + build/upgrade/sell controls, input)
     tests/test_runner.gd     headless test suite
     tools/headless_sim.gd    headless wave simulator + logger
     tools/screenshot.gd      software-GL screenshot capture
