@@ -80,6 +80,7 @@ var upgrade_cost_mult: float = 1.0   # tower upgrade-cost multiplier
 
 # --- Wave tuning
 const SPAWN_INTERVAL := BalanceParams.SPAWN_INTERVAL
+const SPAWN_JITTER := BalanceParams.SPAWN_JITTER
 
 # --- State
 const STATE_READY := 0
@@ -100,6 +101,12 @@ var state: int = STATE_READY
 var wave: int = 0
 var total_waves: int = 20
 var manual_step: bool = false
+
+# --- Run RNG: seeded once per run by the balance harness (run_seed), used only
+#     for spawn-interval jitter. Deterministic per seed, varied across seeds.
+var run_seed: int = 0
+var rng := RandomNumberGenerator.new()
+var _rng_seeded := false
 
 var curve: Curve2D
 var path_node: Path2D
@@ -232,7 +239,10 @@ func _update_spawning(delta: float) -> void:
 	if _spawn_timer <= 0.0:
 		var type_id: String = _spawn_queue.pop_front()
 		spawn_enemy(type_id)
-		_spawn_timer = SPAWN_INTERVAL
+		if not _rng_seeded:
+			rng.seed = run_seed
+			_rng_seeded = true
+		_spawn_timer = SPAWN_INTERVAL * (1.0 + rng.randf_range(-SPAWN_JITTER, SPAWN_JITTER))
 
 
 ## Ordered list of roles to spawn in wave `w`, delegated to WaveDB (the single

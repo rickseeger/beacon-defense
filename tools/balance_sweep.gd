@@ -137,7 +137,7 @@ func _run() -> void:
 		strategies.size(), _diffs.size(), _econs.size(),
 		total_cells, num_games, total_waves])
 
-	var seed_cursor: int = first_seed
+	var seed_cursor: int = first_seed  # kept fixed across cells => difficulty/economy axes are paired (same seed block), not confounded with seed drift
 	var t0: int = Time.get_ticks_msec()
 	var games_run: int = 0
 
@@ -148,7 +148,8 @@ func _run() -> void:
 				var report: Dictionary = engine.run_batch(
 					root, num_games, total_waves, seed_cursor, bot,
 					float(d["hp_mult"]), float(e["gold_mult"]))
-				seed_cursor += num_games
+				# seed_cursor intentionally NOT advanced: every cell reuses the same seed
+				# block so the difficulty/economy axes are a clean paired comparison.
 				games_run += num_games
 
 				_accumulate_composition(report)

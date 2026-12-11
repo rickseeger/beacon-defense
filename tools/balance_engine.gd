@@ -92,6 +92,7 @@ func _run_one(scene_root: Node, run_index: int, total_waves: int, seed: int, bot
 	g.manual_step = true
 	scene_root.add_child(g)
 	g.state = g.STATE_PLAYING
+	g.run_seed = seed
 	g.difficulty = difficulty
 	g.economy = economy
 	g.kill_gold_mult = float(levers.get("kill_gold", 1.0))

@@ -462,7 +462,9 @@ func test_armored_reduces_damage() -> void:
 	grunt.take_damage(20.0, 0.0)
 	armored.take_damage(20.0, 0.0)
 	_check(grunt.hp == 10.0, "grunt: 20 dmg, 0 armor -> 10 hp left")
-	_check(armored.hp == 72.0, "armored: 20 dmg, 12 armor -> 8 dmg -> 72 hp left")
+	var armored_armor: float = EnemyDBScript.armor("armored")
+	var expected_hp: float = EnemyDBScript.hp("armored") - (20.0 - armored_armor)
+	_check(armored.hp == expected_hp, "armored: 20 dmg reduced by %.1f armor -> %.1f hp left" % [armored_armor, expected_hp])
 	_check(armored.hp > grunt.hp, "armored lost less health than grunt for the same hit")
 	g.queue_free()
 

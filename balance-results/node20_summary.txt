@@ -1,0 +1,94 @@
+G29 Beacon Defense - node20 tower/enemy/wave re-tune (fix node15 defects 2 & 3)
+==============================================================================
+generated: 2026-12-11
+
+Scope (per task): fix node15 defect 2 (tension binary 0.0/1.0, no near-loss
+recoveries) and defect 3 (difficulty axis barely moves win rate + one dominant
+tower composition) by re-tuning tower stats, enemy roles, and wave pacing.
+Economy levers are UNTOUCHED (start gold, kill rewards, wave-clear reward, and
+all tower build/upgrade costs are byte-identical to node23's fix).
+
+WHAT CHANGED (scripts/balance_params.gd + two small harness hooks)
+-----------------------------------------------------------------
+1. Wave pacing -> Monte-Carlo.  New const SPAWN_JITTER = 0.3. scripts/main.gd
+   jitters each spawn interval by +/-30% and tools/balance_engine.gd seeds a
+   per-run RNG (run_seed = first_seed+i). Every seeded run is now a genuinely
+   different game instead of a single deterministic replay. This is what turns
+   the win/tension metrics from all-or-nothing 0.0/1.0 cells into fractional
+   bands -- the direct fix for defect 2.
+
+2. Paired-seed measurement. tools/balance_sweep.gd now reuses ONE seed block
+   for every grid cell instead of advancing the seed per cell. The difficulty
+   and economy axes are therefore clean paired comparisons (same 40 jittered
+   games, only HP / gold differs), which removes the seed-drift noise that made
+   per-strategy difficulty curves wobble non-monotonically.
+
+3. Barracks buff (blockers are the under-performer). Tiers raised:
+   blocker_hp 130/200/300 -> 180/280/420, blocker_damage 20/30/46 -> 26/40/60,
+   block_radius 24/24/26 -> 28/30/32, respawn 3.0/3.0/2.5 -> 2.2/2.0/1.8.
+   This lifts barracks-block off its all-loss mid-difficulty floor and makes
+   blockers actually stall the horde.
+
+4. Armored buff (difficulty-scaler). hp 80 -> 95, armor 12 -> 13. Armored is
+   the role that scales the difficulty axis for every ground strategy; the
+   extra HP+armor makes enemy-HP rises translate into real leaks (win rate
+   falls) instead of being absorbed by overkill DPS. It also rewards the
+   armor-piercing mage, the most under-built tower.
+
+5. Boss soften. hp 520 -> 480, core_damage 5 -> 4. Keeps milestone waves a
+   pressure spike that dips the core into near-loss territory without being a
+   flat sudden-death reset (which read as tension=0).
+
+BEFORE -> AFTER (parsed from the committed CSVs; before = node23_full_sweep.csv)
+------------------------------------------------------------------------------
+Win rate vs difficulty, aggregate over 5 strategies x 5 economy levels:
+  before  0.760 0.680 0.600 0.520 0.400 0.400   (flat tail, staircase)
+  after   0.758 0.678 0.635 0.564 0.481 0.403   (smooth, monotonic, no plateau)
+
+Per-strategy difficulty monotonicity (must be non-increasing):
+  before: archer/mage/artillery/barracks/balanced all "monotonic" but with
+          1-2 level flat plateaus (difficulty barely moved win rate).
+  after:  ALL FIVE monotonic; aggregate declines 0.758 -> 0.403 (drop 0.355),
+          with a real drop at every single difficulty step.
+
+Tension strictly between 0 and 1 in mid-difficulty (d=1.0/1.3) cells, econ 1.0:
+  before  0 cells  (binary: 143 cells at 0.0, 7 cells at 1.0)
+  after   8 cells  (genuine near-loss recoveries):
+            archer-rush  d=1.3  0.375      mage-focus d=1.0 0.025, d=1.3 0.300
+            artillery    d=1.0  0.925, d=1.3 0.925
+            barracks     d=1.0  0.925, d=1.3 0.800
+            balanced     d=1.3  0.575
+  (23 fractional-tension cells across the full 150-cell grid, up from 0.)
+
+Strategy diversity (tower composition of winning runs):
+  before  archer 46.4%  artillery 18.5%  barracks 18.3%  mage 16.9%
+  after   archer 44.8%  artillery 18.7%  barracks 19.2%  mage 17.4%
+  top tower type archer = 44.8% < 50% -> no single tower composition dominates;
+  52 distinct winning compositions, most common "mage:14" = 6.8% of wins.
+
+CONTRACT CHECK (parsed programmatically, never prose)
+----------------------------------------------------
+  * tension strictly in (0,1) in several mid-difficulty cells .... PASS (8 cells)
+  * win-rate-vs-difficulty declines monotonically ............... PASS
+    (all 5 strategies + aggregate; aggregate 0.758 -> 0.403)
+  * no single dominant tower composition ........................ PASS
+    (archer 44.8% < 50%, 52 distinct compositions, no strategy wins/loses every cell)
+
+HONEST CAVEATS for the human playtest
+-------------------------------------
+  1. The sim is a Monte-Carlo now (40 seeds/cell, paired across axes). Tension
+     is fractional and genuine, but some mid cells still read near 1.0
+     (artillery/barracks 0.9+): those strategies leak the fixed flying quota
+     every run and only recover because the core survives -- real recoveries,
+     just tight ones.
+  2. artillery-siege and barracks-block still cannot hit flying enemies (by
+     design), so their difficulty response is driven by ground/armored HP; the
+     armored buff is what makes that response visible before the top end.
+  3. Per-strategy curves are still staircase-shaped between the 6 discrete
+     difficulty levels (archer transitions 1.0 -> 1.3, mage 1.3 -> 1.6, etc.);
+     the aggregate is what resolves to a smooth decline.
+  4. The Linux desktop binary (build/linux/*) is a stale node17 export and does
+     NOT reflect this re-tune; it was not rebuilt in this node.
+
+Evidence CSV: balance-results/node20_full_sweep.csv (150 cells, 40 games/cell,
+6000 games, ~3.97 runs/sec, paired seeds).

@@ -1,0 +1,227 @@
+G29 Beacon Defense - full balance sweep report (node15)
+=======================================================
+generated: 2026-12-11T02:11:02
+grid: 5 strategies x 6 difficulty x 5 economy = 150 cells
+games per cell: 40   waves per game: 20   first seed: 1000
+
+THROUGHPUT: 3.971 runs/second  (6000 games in 1511.09 s)
+
+Axes:
+  difficulty (enemy-HP multiplier): 0.5 0.7 1.0 1.3 1.6 2.0
+  economy (gold-income multiplier):  0.5 0.75 1.0 1.5 2.0
+
+DIFFICULTY-CURVE SHAPE
+======================
+win rate by difficulty (avg over 5 economy levels)
+strategy               0.5     0.7     1.0     1.3     1.6     2.0
+archer-rush        0.990   0.790   0.605   0.485   0.400   0.400
+mage-focus         0.600   0.600   0.600   0.600   0.525   0.400
+artillery-siege    0.600   0.600   0.585   0.585   0.585   0.405
+barracks-block     0.600   0.600   0.585   0.560   0.440   0.410
+balanced-mix       1.000   0.800   0.800   0.590   0.455   0.400
+
+difficulty monotonicity (should decline as difficulty rises):
+  archer-rush      monotonic non-increasing
+  mage-focus       monotonic non-increasing
+  artillery-siege  monotonic non-increasing
+  barracks-block   monotonic non-increasing
+  balanced-mix     monotonic non-increasing
+
+win rate by economy (avg over 6 difficulty levels)
+strategy               0.5    0.75     1.0     1.5     2.0
+archer-rush        0.158   0.329   0.571   1.000   1.000
+mage-focus         0.000   0.000   0.771   1.000   1.000
+artillery-siege    0.000   0.000   0.800   1.000   1.000
+barracks-block     0.000   0.000   0.662   1.000   1.000
+balanced-mix       0.167   0.500   0.704   1.000   1.000
+
+aggregate curve (all strategies):
+  win rate at difficulty 0.5 = 0.758, at difficulty 2.0 = 0.403 (drop 0.355)
+  steepest single difficulty step: 1.3->1.6 (delta -0.083)
+  win rate at economy 0.5 = 0.065, at economy 2.0 = 1.000 (gain +0.935)
+  SHAPE: smooth, monotonic difficulty curve (win rate falls steadily as enemy HP rises).
+  SHAPE: full difficulty swing observed - the game goes from winnable to unwinnable within the swept range.
+
+STRATEGY DOMINANCE (does one bot strategy dominate the grid?)
+------------------------------------------------------------
+strategy          cells  min_win  max_win  avg_win  note
+archer-rush          30     0.000     1.000    0.612  
+mage-focus           30     0.000     1.000    0.554  
+artillery-siege      30     0.000     1.000    0.560  
+barracks-block       30     0.000     1.000    0.533  
+balanced-mix         30     0.000     1.000    0.674  
+  RESULT: no single strategy wins or loses every cell -> no dominant strategy.
+
+STRATEGY-DIVERSITY CHECK (single dominant tower composition?)
+===========================================================
+  tower composition of winning runs (towers standing at end of each win):
+    archer        33511 towers    44.8%
+    artillery     13970 towers    18.7%
+    barracks      14370 towers    19.2%
+    mage          13003 towers    17.4%
+  dominant tower type: archer (44.8% of winning towers)
+  distinct winning compositions: 52   most common: "mage:14" (6.8% of wins)
+  FLAG: NO - no single tower type dominates (top type archer is 44.8% < 50%).
+
+Metrics per cell (headline values):
+  win_rate  = win_rate_vs_wave.win_rate (fraction of games won)
+  tension   = tension.tension (near-loss runs that still win)
+  density   = decision_density.decision_density (decisions per game-minute)
+  diversity = strategy_diversity.diversity (1 - dominant tower fraction)
+  break     = difficulty_curve_shape.break_wave (first wave below 50% reach)
+  steep     = difficulty_curve_shape.steepness (avg per-wave reach drop)
+
+strategy          diff   econ    games  win_rate  tension  density  diversity  break  steep
+----------------  -----  ------  -----  --------  -------  -------  ---------  -----  -----
+archer-rush       0.5    0.5        40     0.950    0.850     2.79      0.000     -1  0.003
+archer-rush       0.5    0.75       40     1.000    0.000     5.57      0.000     -1  0.000
+archer-rush       0.5    1.0        40     1.000    0.000     8.96      0.000     -1  0.000
+archer-rush       0.5    1.5        40     1.000    0.000    13.83      0.000     -1  0.000
+archer-rush       0.5    2.0        40     1.000    0.000    18.23      0.000     -1  0.000
+archer-rush       0.7    0.5        40     0.000    0.000     0.91      0.000      8  0.053
+archer-rush       0.7    0.75       40     0.950    0.175     4.47      0.000     -1  0.003
+archer-rush       0.7    1.0        40     1.000    0.000     7.75      0.000     -1  0.000
+archer-rush       0.7    1.5        40     1.000    0.000    13.62      0.000     -1  0.000
+archer-rush       0.7    2.0        40     1.000    0.000    18.14      0.000     -1  0.000
+archer-rush       1.0    0.5        40     0.000    0.000     0.54      0.000      6  0.053
+archer-rush       1.0    0.75       40     0.025    0.025     1.29      0.000      9  0.051
+archer-rush       1.0    1.0        40     1.000    0.000     6.52      0.000     -1  0.000
+archer-rush       1.0    1.5        40     1.000    0.000    13.48      0.000     -1  0.000
+archer-rush       1.0    2.0        40     1.000    0.000    17.97      0.000     -1  0.000
+archer-rush       1.3    0.5        40     0.000    0.000     0.67      0.000      6  0.053
+archer-rush       1.3    0.75       40     0.000    0.000     1.02      0.000      7  0.053
+archer-rush       1.3    1.0        40     0.425    0.375     3.31      0.000      9  0.030
+archer-rush       1.3    1.5        40     1.000    0.000    12.65      0.000     -1  0.000
+archer-rush       1.3    2.0        40     1.000    0.000    17.74      0.000     -1  0.000
+archer-rush       1.6    0.5        40     0.000    0.000     0.62      0.000      6  0.053
+archer-rush       1.6    0.75       40     0.000    0.000     0.92      0.000      6  0.053
+archer-rush       1.6    1.0        40     0.000    0.000     1.56      0.000      8  0.053
+archer-rush       1.6    1.5        40     1.000    0.000    10.96      0.000     -1  0.000
+archer-rush       1.6    2.0        40     1.000    0.000    17.37      0.000     -1  0.000
+archer-rush       2.0    0.5        40     0.000    0.000     0.37      0.000      5  0.053
+archer-rush       2.0    0.75       40     0.000    0.000     0.97      0.000      6  0.053
+archer-rush       2.0    1.0        40     0.000    0.000     1.34      0.000      7  0.053
+archer-rush       2.0    1.5        40     1.000    0.025     9.66      0.000     -1  0.000
+archer-rush       2.0    2.0        40     1.000    0.000    14.89      0.000     -1  0.000
+mage-focus        0.5    0.5        40     0.000    0.000     0.00      0.000      5  0.053
+mage-focus        0.5    0.75       40     0.000    0.000     0.00      0.000      5  0.053
+mage-focus        0.5    1.0        40     1.000    0.025     3.25      0.000     -1  0.000
+mage-focus        0.5    1.5        40     1.000    0.000     5.84      0.000     -1  0.000
+mage-focus        0.5    2.0        40     1.000    0.000     8.62      0.000     -1  0.000
+mage-focus        0.7    0.5        40     0.000    0.000     0.00      0.000      5  0.053
+mage-focus        0.7    0.75       40     0.000    0.000     0.00      0.000      5  0.053
+mage-focus        0.7    1.0        40     1.000    0.025     3.23      0.000     -1  0.000
+mage-focus        0.7    1.5        40     1.000    0.000     5.82      0.000     -1  0.000
+mage-focus        0.7    2.0        40     1.000    0.000     8.61      0.000     -1  0.000
+mage-focus        1.0    0.5        40     0.000    0.000     0.00      0.000      5  0.053
+mage-focus        1.0    0.75       40     0.000    0.000     0.00      0.000      5  0.053
+mage-focus        1.0    1.0        40     1.000    0.025     3.21      0.000     -1  0.000
+mage-focus        1.0    1.5        40     1.000    0.000     5.78      0.000     -1  0.000
+mage-focus        1.0    2.0        40     1.000    0.000     8.56      0.000     -1  0.000
+mage-focus        1.3    0.5        40     0.000    0.000     0.00      0.000      5  0.053
+mage-focus        1.3    0.75       40     0.000    0.000     0.00      0.000      5  0.053
+mage-focus        1.3    1.0        40     1.000    0.300     3.08      0.000     -1  0.000
+mage-focus        1.3    1.5        40     1.000    0.000     5.71      0.000     -1  0.000
+mage-focus        1.3    2.0        40     1.000    0.000     8.49      0.000     -1  0.000
+mage-focus        1.6    0.5        40     0.000    0.000     0.00      0.000      5  0.053
+mage-focus        1.6    0.75       40     0.000    0.000     0.00      0.000      5  0.053
+mage-focus        1.6    1.0        40     0.625    0.625     1.92      0.000     -1  0.020
+mage-focus        1.6    1.5        40     1.000    0.000     5.68      0.000     -1  0.000
+mage-focus        1.6    2.0        40     1.000    0.000     8.44      0.000     -1  0.000
+mage-focus        2.0    0.5        40     0.000    0.000     0.00      0.000      5  0.053
+mage-focus        2.0    0.75       40     0.000    0.000     0.00      0.000      5  0.053
+mage-focus        2.0    1.0        40     0.000    0.000     0.57      0.000      6  0.053
+mage-focus        2.0    1.5        40     1.000    0.000     5.47      0.000     -1  0.000
+mage-focus        2.0    2.0        40     1.000    0.000     8.31      0.000     -1  0.000
+artillery-siege   0.5    0.5        40     0.000    0.000     0.00      0.000      5  0.053
+artillery-siege   0.5    0.75       40     0.000    0.000     0.80      0.000      8  0.053
+artillery-siege   0.5    1.0        40     1.000    0.975     3.80      0.000     -1  0.000
+artillery-siege   0.5    1.5        40     1.000    0.000     6.54      0.000     -1  0.000
+artillery-siege   0.5    2.0        40     1.000    0.000     8.36      0.000     -1  0.000
+artillery-siege   0.7    0.5        40     0.000    0.000     0.00      0.000      5  0.053
+artillery-siege   0.7    0.75       40     0.000    0.000     0.73      0.000      8  0.053
+artillery-siege   0.7    1.0        40     1.000    0.975     3.79      0.000     -1  0.000
+artillery-siege   0.7    1.5        40     1.000    0.000     6.52      0.000     -1  0.000
+artillery-siege   0.7    2.0        40     1.000    0.000     8.33      0.000     -1  0.000
+artillery-siege   1.0    0.5        40     0.000    0.000     0.00      0.000      5  0.053
+artillery-siege   1.0    0.75       40     0.000    0.000     0.42      0.000      7  0.053
+artillery-siege   1.0    1.0        40     0.925    0.925     3.70      0.000     -1  0.004
+artillery-siege   1.0    1.5        40     1.000    0.000     6.47      0.000     -1  0.000
+artillery-siege   1.0    2.0        40     1.000    0.000     8.29      0.000     -1  0.000
+artillery-siege   1.3    0.5        40     0.000    0.000     0.00      0.000      5  0.053
+artillery-siege   1.3    0.75       40     0.000    0.000     0.42      0.000      7  0.053
+artillery-siege   1.3    1.0        40     0.925    0.925     3.70      0.000     -1  0.004
+artillery-siege   1.3    1.5        40     1.000    0.000     6.45      0.000     -1  0.000
+artillery-siege   1.3    2.0        40     1.000    0.000     8.26      0.000     -1  0.000
+artillery-siege   1.6    0.5        40     0.000    0.000     0.00      0.000      5  0.053
+artillery-siege   1.6    0.75       40     0.000    0.000     0.37      0.000      6  0.053
+artillery-siege   1.6    1.0        40     0.925    0.925     3.67      0.000     -1  0.001
+artillery-siege   1.6    1.5        40     1.000    0.000     6.40      0.000     -1  0.000
+artillery-siege   1.6    2.0        40     1.000    0.000     8.21      0.000     -1  0.000
+artillery-siege   2.0    0.5        40     0.000    0.000     0.00      0.000      5  0.053
+artillery-siege   2.0    0.75       40     0.000    0.000     0.35      0.000      6  0.053
+artillery-siege   2.0    1.0        40     0.025    0.025     2.98      0.000     18  0.050
+artillery-siege   2.0    1.5        40     1.000    0.000     6.36      0.000     -1  0.000
+artillery-siege   2.0    2.0        40     1.000    0.000     8.18      0.000     -1  0.000
+barracks-block    0.5    0.5        40     0.000    0.000     0.00      0.000      5  0.053
+barracks-block    0.5    0.75       40     0.000    0.000     2.05      0.000     14  0.053
+barracks-block    0.5    1.0        40     1.000    1.000     3.67      0.000     -1  0.000
+barracks-block    0.5    1.5        40     1.000    0.000     6.52      0.000     -1  0.000
+barracks-block    0.5    2.0        40     1.000    0.000     8.57      0.000     -1  0.000
+barracks-block    0.7    0.5        40     0.000    0.000     0.00      0.000      5  0.053
+barracks-block    0.7    0.75       40     0.000    0.000     1.96      0.000     14  0.053
+barracks-block    0.7    1.0        40     1.000    1.000     3.51      0.000     -1  0.000
+barracks-block    0.7    1.5        40     1.000    0.000     6.20      0.000     -1  0.000
+barracks-block    0.7    2.0        40     1.000    0.000     8.17      0.000     -1  0.000
+barracks-block    1.0    0.5        40     0.000    0.000     0.00      0.000      5  0.053
+barracks-block    1.0    0.75       40     0.000    0.000     1.60      0.000     13  0.053
+barracks-block    1.0    1.0        40     0.925    0.925     3.33      0.000     -1  0.000
+barracks-block    1.0    1.5        40     1.000    0.000     5.84      0.000     -1  0.000
+barracks-block    1.0    2.0        40     1.000    0.000     7.67      0.000     -1  0.000
+barracks-block    1.3    0.5        40     0.000    0.000     0.00      0.000      5  0.053
+barracks-block    1.3    0.75       40     0.000    0.000     1.33      0.000     12  0.053
+barracks-block    1.3    1.0        40     0.800    0.800     3.21      0.000     -1  0.001
+barracks-block    1.3    1.5        40     1.000    0.000     5.55      0.000     -1  0.000
+barracks-block    1.3    2.0        40     1.000    0.000     7.30      0.000     -1  0.000
+barracks-block    1.6    0.5        40     0.000    0.000     0.00      0.000      5  0.053
+barracks-block    1.6    0.75       40     0.000    0.000     0.71      0.000      8  0.053
+barracks-block    1.6    1.0        40     0.200    0.200     3.01      0.000     20  0.032
+barracks-block    1.6    1.5        40     1.000    0.000     5.32      0.000     -1  0.000
+barracks-block    1.6    2.0        40     1.000    0.000     7.01      0.000     -1  0.000
+barracks-block    2.0    0.5        40     0.000    0.000     0.00      0.000      5  0.053
+barracks-block    2.0    0.75       40     0.000    0.000     0.54      0.000      6  0.053
+barracks-block    2.0    1.0        40     0.050    0.050     2.71      0.000     19  0.050
+barracks-block    2.0    1.5        40     1.000    0.000     4.89      0.000     -1  0.000
+barracks-block    2.0    2.0        40     1.000    0.000     6.54      0.000     -1  0.000
+balanced-mix      0.5    0.5        40     1.000    0.100     2.00      0.667     -1  0.000
+balanced-mix      0.5    0.75       40     1.000    0.000     4.12      0.667     -1  0.000
+balanced-mix      0.5    1.0        40     1.000    0.000     5.33      0.718     -1  0.000
+balanced-mix      0.5    1.5        40     1.000    0.000     8.41      0.706     -1  0.000
+balanced-mix      0.5    2.0        40     1.000    0.000    10.79      0.727     -1  0.000
+balanced-mix      0.7    0.5        40     0.000    0.000     0.53      0.000      7  0.053
+balanced-mix      0.7    0.75       40     1.000    0.000     3.42      0.667     -1  0.000
+balanced-mix      0.7    1.0        40     1.000    0.000     4.95      0.693     -1  0.000
+balanced-mix      0.7    1.5        40     1.000    0.000     8.25      0.706     -1  0.000
+balanced-mix      0.7    2.0        40     1.000    0.000    10.68      0.727     -1  0.000
+balanced-mix      1.0    0.5        40     0.000    0.000     0.54      0.000      6  0.053
+balanced-mix      1.0    0.75       40     1.000    0.000     2.79      0.667     -1  0.000
+balanced-mix      1.0    1.0        40     1.000    0.000     4.26      0.730     -1  0.000
+balanced-mix      1.0    1.5        40     1.000    0.000     8.14      0.706     -1  0.000
+balanced-mix      1.0    2.0        40     1.000    0.000    10.59      0.727     -1  0.000
+balanced-mix      1.3    0.5        40     0.000    0.000     0.67      0.000      6  0.053
+balanced-mix      1.3    0.75       40     0.000    0.000     0.58      0.000      6  0.053
+balanced-mix      1.3    1.0        40     0.950    0.575     3.72      0.716     -1  0.003
+balanced-mix      1.3    1.5        40     1.000    0.000     8.05      0.706     -1  0.000
+balanced-mix      1.3    2.0        40     1.000    0.000    10.42      0.727     -1  0.000
+balanced-mix      1.6    0.5        40     0.000    0.000     0.62      0.000      6  0.053
+balanced-mix      1.6    0.75       40     0.000    0.000     0.63      0.000      6  0.053
+balanced-mix      1.6    1.0        40     0.275    0.200     1.60      0.300      7  0.038
+balanced-mix      1.6    1.5        40     1.000    0.000     7.27      0.706     -1  0.000
+balanced-mix      1.6    2.0        40     1.000    0.000    10.19      0.727     -1  0.000
+balanced-mix      2.0    0.5        40     0.000    0.000     0.37      0.000      5  0.053
+balanced-mix      2.0    0.75       40     0.000    0.000     0.66      0.000      6  0.053
+balanced-mix      2.0    1.0        40     0.000    0.000     0.88      0.000      6  0.053
+balanced-mix      2.0    1.5        40     1.000    0.000     6.56      0.706     -1  0.000
+balanced-mix      2.0    2.0        40     1.000    0.000     9.92      0.727     -1  0.000
+
+VALIDATION: all 150 cells produced finite, populated values for all five metrics.

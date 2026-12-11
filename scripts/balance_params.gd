@@ -32,6 +32,14 @@ const CORE_MAX_HP := 25
 ## Seconds between consecutive enemy spawns within a wave (wave pacing).
 const SPAWN_INTERVAL := 0.8
 
+## Fractional jitter applied to each spawn interval (wave pacing). A value of
+## 0.3 means the actual interval between two spawns is SPAWN_INTERVAL * (1 + u)
+## for u uniformly sampled in [-0.3, 0.3]. This makes every seeded run a
+## genuinely different game (enemies bunch up or trickle in), which is what
+## turns the balance harness win/tension metrics from all-or-nothing 0.0/1.0
+## cells into a smooth fractional band. 0.0 = fully deterministic spawns.
+const SPAWN_JITTER := 0.3
+
 
 # =============================================================================
 # TOWERS
@@ -88,9 +96,9 @@ const TOWERS := {
 		"refund_fraction": 0.7,
 		"upgrade_costs": [0, 100, 150],
 		"tiers": [
-			{"block_count": 2, "blocker_hp": 130.0, "blocker_damage": 20.0, "blocker_attack_interval": 0.6, "block_radius": 24.0, "respawn_interval": 3.0},
-			{"block_count": 3, "blocker_hp": 200.0, "blocker_damage": 30.0, "blocker_attack_interval": 0.55, "block_radius": 24.0, "respawn_interval": 3.0},
-			{"block_count": 4, "blocker_hp": 300.0, "blocker_damage": 46.0, "blocker_attack_interval": 0.5, "block_radius": 26.0, "respawn_interval": 2.5},
+			{"block_count": 2, "blocker_hp": 180.0, "blocker_damage": 26.0, "blocker_attack_interval": 0.55, "block_radius": 28.0, "respawn_interval": 2.2},
+			{"block_count": 3, "blocker_hp": 280.0, "blocker_damage": 40.0, "blocker_attack_interval": 0.5, "block_radius": 30.0, "respawn_interval": 2.0},
+			{"block_count": 4, "blocker_hp": 420.0, "blocker_damage": 60.0, "blocker_attack_interval": 0.45, "block_radius": 32.0, "respawn_interval": 1.8},
 		],
 	},
 }
@@ -128,9 +136,9 @@ const ENEMIES := {
 	},
 	"armored": {
 		"name": "Armored",
-		"hp": 80.0,
+		"hp": 95.0,
 		"speed": 40.0,
-		"armor": 12.0,
+		"armor": 13.0,
 		"core_damage": 1,
 		"air": false,
 		"kill_reward": 6,
@@ -146,10 +154,10 @@ const ENEMIES := {
 	},
 	"boss": {
 		"name": "Boss",
-		"hp": 520.0,
+		"hp": 480.0,
 		"speed": 35.0,
 		"armor": 8.0,
-		"core_damage": 5,
+		"core_damage": 4,
 		"air": false,
 		"kill_reward": 35,
 	},
