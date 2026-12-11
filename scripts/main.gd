@@ -21,6 +21,7 @@ const ProjectileScript := preload("res://scripts/projectile.gd")
 const BlockerScript := preload("res://scripts/blocker.gd")
 const CoreScript := preload("res://scripts/core.gd")
 const HudScript := preload("res://scripts/hud.gd")
+const AudioManagerScript := preload("res://scripts/audio_manager.gd")
 
 # --- Fixed winding path (polyline). Spawn is off-screen left; core is bottom-right.
 const PATH_POINTS: Array = [
@@ -131,6 +132,7 @@ var grid_occupied: Dictionary = {}
 
 var hud: Hud
 var hud_layer: CanvasLayer
+var audio = null  # AudioManager (null in headless sim; see audio_manager.gd)
 
 
 func _ready() -> void:
@@ -180,6 +182,12 @@ func _ready() -> void:
 	hud.headless = manual_step
 	hud_layer.add_child(hud)
 	hud.refresh_from_game(self)
+
+	if not manual_step:
+		audio = AudioManagerScript.new()
+		audio.name = "Audio"
+		add_child(audio)
+		audio.start_music()
 
 	if not manual_step:
 		start_wave(1)
@@ -303,6 +311,8 @@ func _leak_enemy(e: Enemy) -> void:
 	total_leaks += 1
 	core_node.take_damage(e.core_damage)
 	enemy_leaked.emit()
+	if audio != null:
+		audio.play("core_damaged")
 
 
 func _update_barracks(delta: float) -> void:
@@ -379,6 +389,8 @@ func _fire(t: Tower, target: Enemy) -> void:
 	add_child(proj)
 	projectiles.append(proj)
 	tower_fired.emit()
+	if audio != null:
+		audio.play("tower_shoot_artillery" if t.type_id == "artillery" else "tower_shoot")
 
 
 func _update_projectiles(delta: float) -> void:
@@ -409,6 +421,8 @@ func _apply_hit(target: Enemy, center: Vector2, damage: float, pierce: float, sp
 				continue
 			if e.position.distance_to(center) <= splash_radius:
 				hit_targets.append(e)
+	if audio != null and not hit_targets.is_empty():
+		audio.play("hit", 0.15)
 	for e in hit_targets:
 		var lethal: bool = e.take_damage(damage, pierce)
 		if slow_pct > 0.0:
@@ -448,6 +462,11 @@ func _check_wave_completion() -> void:
 	waves_completed += 1
 	gold += int(round(float(WaveDB.wave_clear_reward(wave)) * economy * wave_clear_mult))
 	wave_completed.emit(wave)
+	if audio != null:
+		if wave >= total_waves:
+			audio.play("victory")
+		else:
+			audio.play("wave_clear")
 	if wave >= total_waves:
 		state = STATE_VICTORY
 		victory.emit()
@@ -458,6 +477,8 @@ func _check_wave_completion() -> void:
 func _on_core_destroyed() -> void:
 	state = STATE_GAME_OVER
 	core_destroyed.emit()
+	if audio != null:
+		audio.play("game_over")
 
 
 # ---------------------------------------------------------------------------
@@ -497,6 +518,8 @@ func place_tower(cell: Vector2i, type_id: String = "archer") -> Tower:
 	gold -= cost
 	if type_id == "barracks":
 		_ensure_blockers(t)
+	if audio != null:
+		audio.play("build")
 	return t
 
 
@@ -529,6 +552,8 @@ func sell_tower(t: Tower) -> int:
 	t.blockers.clear()
 	gold += refund
 	t.free()
+	if audio != null:
+		audio.play("sell")
 	return refund
 
 
