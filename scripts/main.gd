@@ -112,6 +112,9 @@ var curve: Curve2D
 var path_node: Path2D
 var core_node: CrystalCore
 
+# AI-painted terrain backdrop (grimdark storybook, see art/CHARACTER_SHEET.md).
+var _terrain_tex: Texture2D = null
+
 var enemies: Array = []
 var towers: Array = []
 var projectiles: Array = []
@@ -148,6 +151,9 @@ func _ready() -> void:
 	for p in PATH_POINTS:
 		curve.add_point(p)
 	curve.get_baked_length()
+
+	if not manual_step:
+		_terrain_tex = load("res://art/terrain.png")
 
 	path_node = Path2D.new()
 	path_node.name = "Path"
@@ -190,12 +196,18 @@ func _ready() -> void:
 func _draw() -> void:
 	if curve == null:
 		return
+	# Grimdark terrain backdrop (AI-painted, see art/CHARACTER_SHEET.md).
+	if _terrain_tex != null:
+		draw_texture_rect(_terrain_tex, Rect2(Vector2.ZERO, FIELD_SIZE), false)
+	else:
+		draw_rect(Rect2(Vector2.ZERO, FIELD_SIZE), Color(0.10, 0.10, 0.12))
 	var pts := curve.get_baked_points()
 	if pts.size() < 2:
 		return
-	draw_polyline(pts, Color(0.35, 0.33, 0.30), 9.0, true)
-	draw_polyline(pts, Color(0.92, 0.92, 0.86), 5.0, true)
-	draw_circle(curve.sample_baked(0.0), 10.0, Color(0.2, 0.9, 0.3))
+	# Worn torchlit dirt path winding through the void.
+	draw_polyline(pts, Color(0.14, 0.11, 0.09), 10.0, true)
+	draw_polyline(pts, Color(0.34, 0.27, 0.20), 6.0, true)
+	draw_circle(curve.sample_baked(0.0), 10.0, Color(1.0, 0.72, 0.3))
 
 
 func _process(delta: float) -> void:
@@ -255,6 +267,7 @@ func spawn_enemy(type_id: String = "grunt") -> Enemy:
 	var e: Enemy = EnemyScript.new()
 	e.name = "Enemy"
 	e.setup_role(type_id, curve)
+	e.headless = manual_step
 	if difficulty != 1.0:
 		e.hp *= difficulty
 		e.max_hp = e.hp
@@ -310,6 +323,7 @@ func _ensure_blockers(t: Tower) -> void:
 		var b: Blocker = BlockerScript.new()
 		b.name = "Blocker"
 		b.setup(t.blocker_hp, t.blocker_damage, t.blocker_attack_interval, t.block_radius)
+		b.headless = manual_step
 		var off: Vector2 = BLOCKER_OFFSETS[t.blockers.size() % BLOCKER_OFFSETS.size()]
 		b.position = t.position + off
 		add_child(b)

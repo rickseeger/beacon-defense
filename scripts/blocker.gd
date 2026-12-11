@@ -19,6 +19,12 @@ var alive: bool = true
 var attack_cooldown: float = 0.0
 var engaged: Enemy = null
 
+# Set by the game controller in headless sim mode; suppresses texture load/redraw.
+var headless: bool = false
+
+# AI-painted soldier (grimdark storybook, see art/CHARACTER_SHEET.md).
+var _texture: Texture2D = null
+
 
 func setup(h: float, dmg: float, atk_interval: float, radius: float) -> void:
 	max_hp = h
@@ -65,6 +71,8 @@ func take_damage(d: float) -> void:
 	if not alive:
 		return
 	hp -= d
+	if not headless:
+		queue_redraw()
 	if hp <= 0.0:
 		hp = 0.0
 		alive = false
@@ -89,10 +97,19 @@ func _find_target(enemies: Array) -> Enemy:
 	return best
 
 
+func _ready() -> void:
+	if not headless:
+		_texture = load("res://art/blocker/soldier.png")
+
+
 func _draw() -> void:
-	var col: Color = Color(0.55, 0.45, 0.3) if alive else Color(0.35, 0.3, 0.25)
-	draw_circle(Vector2.ZERO, 7.0, col)
-	draw_rect(Rect2(-8.0, -12.0, 16.0, 2.0), Color(0.2, 0.2, 0.2))
+	# AI-painted grimdark soldier (see art/CHARACTER_SHEET.md).
+	if _texture != null:
+		draw_texture_rect(_texture, Rect2(Vector2(-16.0, -16.0), Vector2(32.0, 32.0)), false)
+	else:
+		var col: Color = Color(0.55, 0.45, 0.3) if alive else Color(0.35, 0.3, 0.25)
+		draw_circle(Vector2.ZERO, 7.0, col)
+	draw_rect(Rect2(-8.0, -22.0, 16.0, 2.0), Color(0.12, 0.12, 0.14))
 	if max_hp > 0.0:
 		var ratio: float = clampf(hp / max_hp, 0.0, 1.0)
-		draw_rect(Rect2(-8.0, -12.0, 16.0 * ratio, 2.0), Color(0.3, 0.9, 0.3))
+		draw_rect(Rect2(-8.0, -22.0, 16.0 * ratio, 2.0), Color(0.85, 0.3, 0.25))

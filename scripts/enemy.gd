@@ -34,6 +34,12 @@ var slow_remaining: float = 0.0
 
 var blocked: bool = false
 
+# Set by the game controller in headless sim mode; suppresses texture load/redraw.
+var headless: bool = false
+
+# AI-painted sprite (grimdark storybook, see art/CHARACTER_SHEET.md).
+var _texture: Texture2D = null
+
 var attack_damage: float = 6.0
 var attack_interval: float = 1.0
 var attack_cooldown: float = 0.0
@@ -127,6 +133,8 @@ func take_damage(d: float, pierce: float = 0.0) -> bool:
 		var reduced: float = d - armor * (1.0 - pierce)
 		effective = maxf(reduced, 1.0)
 	hp -= effective
+	if not headless:
+		queue_redraw()
 	if hp <= 0.0:
 		hp = 0.0
 		alive = false
@@ -142,14 +150,20 @@ func apply_slow(pct: float, duration: float) -> void:
 	slow_remaining = maxf(slow_remaining, duration)
 
 
+func _ready() -> void:
+	if not headless:
+		_texture = load("res://art/enemies/" + enemy_type + ".png")
+
+
 func _draw() -> void:
-	if air:
-		draw_circle(Vector2.ZERO, 8.0, Color(0.6, 0.8, 1.0))
-		draw_circle(Vector2.ZERO, 5.0, Color(0.35, 0.55, 0.9))
+	# AI-painted grimdark storybook sprite (see art/CHARACTER_SHEET.md).
+	var half: float = 24.0 if air else 20.0
+	if _texture != null:
+		draw_texture_rect(_texture, Rect2(Vector2(-half, -half), Vector2(half * 2.0, half * 2.0)), false)
 	else:
 		draw_circle(Vector2.ZERO, 8.0, Color(0.85, 0.25, 0.2))
 		draw_circle(Vector2.ZERO, 5.0, Color(0.6, 0.15, 0.12))
 	if max_hp > 0.0:
 		var ratio: float = clampf(hp / max_hp, 0.0, 1.0)
-		draw_rect(Rect2(-10.0, -16.0, 20.0, 3.0), Color(0.2, 0.2, 0.2))
-		draw_rect(Rect2(-10.0, -16.0, 20.0 * ratio, 3.0), Color(0.3, 0.9, 0.3))
+		draw_rect(Rect2(-12.0, -half - 7.0, 24.0, 3.0), Color(0.12, 0.12, 0.14))
+		draw_rect(Rect2(-12.0, -half - 7.0, 24.0 * ratio, 3.0), Color(0.85, 0.3, 0.25))

@@ -14,6 +14,10 @@ var invested: int = 0
 ## Set by the game controller in headless sim mode; suppresses queue_redraw.
 var headless: bool = false
 
+# AI-painted sprite (grimdark storybook, see art/CHARACTER_SHEET.md); loaded
+# lazily in _ready so the headless sim path never touches the renderer.
+var _texture: Texture2D = null
+
 # --- Ranged stat fields (archer / mage / artillery) ---
 var damage: float = 0.0
 var range: float = 0.0
@@ -78,17 +82,19 @@ func sell_refund() -> int:
 	return floori(float(invested) * TowerDB.refund_fraction(type_id))
 
 
+func _ready() -> void:
+	if not headless:
+		_texture = load("res://art/towers/" + type_id + ".png")
+
+
 func _draw() -> void:
-	# Placeholder art only — real sprites come later.
-	if is_barracks():
-		draw_circle(Vector2.ZERO, 14.0, Color(0.55, 0.4, 0.25))
-		draw_circle(Vector2.ZERO, 9.0, Color(0.75, 0.55, 0.3))
-		for i in range(mini(block_count, 4)):
-			draw_circle(Vector2(-9.0 + i * 6.0, 18.0), 2.5, Color(0.95, 0.85, 0.5))
+	# AI-painted grimdark storybook sprite (see art/CHARACTER_SHEET.md).
+	if not is_barracks() and range > 0.0:
+		draw_arc(Vector2.ZERO, range, 0.0, TAU, 48, Color(0.45, 0.75, 0.9, 0.10), 1.0)
+	if _texture != null:
+		draw_texture_rect(_texture, Rect2(Vector2(-32.0, -32.0), Vector2(64.0, 64.0)), false)
 	else:
-		if range > 0.0:
-			draw_arc(Vector2.ZERO, range, 0.0, TAU, 48, Color(0.3, 0.7, 1.0, 0.15), 1.0)
-		draw_circle(Vector2.ZERO, 14.0, Color(0.25, 0.45, 0.7))
-		draw_circle(Vector2.ZERO, 9.0, Color(0.5, 0.7, 0.9))
+		draw_circle(Vector2.ZERO, 14.0, Color(0.35, 0.35, 0.4))
+		draw_circle(Vector2.ZERO, 9.0, Color(0.5, 0.5, 0.55))
 	for i in range(level):
-		draw_circle(Vector2(-6.0 + i * 8.0, -18.0), 2.5, Color(1.0, 0.9, 0.3))
+		draw_circle(Vector2(-8.0 + i * 8.0, -34.0), 2.5, Color(1.0, 0.82, 0.3))

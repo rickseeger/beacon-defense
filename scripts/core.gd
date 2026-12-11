@@ -13,6 +13,9 @@ var max_hp: int = 20
 ## long batches do not fill the deferred message queue.
 var headless: bool = false
 
+# AI-painted crystal beacon (grimdark storybook, see art/CHARACTER_SHEET.md).
+var _texture: Texture2D = null
+
 # Guards the destroyed signal so it fires exactly once — the moment the core
 # reaches zero — even if further damage arrives in the same tick.
 var _destroyed: bool = false
@@ -31,12 +34,21 @@ func take_damage(d: int) -> void:
 		queue_redraw()
 
 
+func _ready() -> void:
+	if not headless:
+		_texture = load("res://art/core.png")
+
+
 func _draw() -> void:
+	# AI-painted crystal beacon (see art/CHARACTER_SHEET.md).
 	var ratio: float = 1.0
 	if max_hp > 0:
 		ratio = clampf(float(hp) / float(max_hp), 0.0, 1.0)
-	var col: Color = Color(0.55, 0.85, 1.0).lerp(Color(0.35, 0.2, 0.5), 1.0 - ratio)
-	draw_colored_polygon(PackedVector2Array([
-		Vector2(0, -18), Vector2(13, 0), Vector2(0, 18), Vector2(-13, 0)
-	]), col)
-	draw_arc(Vector2.ZERO, 22.0, 0.0, TAU, 40, Color(0.55, 0.85, 1.0, 0.35), 1.0)
+	var glow: Color = Color(0.55, 0.85, 1.0).lerp(Color(0.35, 0.2, 0.5), 1.0 - ratio)
+	draw_circle(Vector2.ZERO, 26.0, Color(glow.r, glow.g, glow.b, 0.28))
+	if _texture != null:
+		draw_texture_rect(_texture, Rect2(Vector2(-34.0, -34.0), Vector2(68.0, 68.0)), false)
+	else:
+		draw_colored_polygon(PackedVector2Array([
+			Vector2(0, -18), Vector2(13, 0), Vector2(0, 18), Vector2(-13, 0)
+		]), glow)
