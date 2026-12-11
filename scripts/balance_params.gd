@@ -73,7 +73,7 @@ const TOWERS := {
 	},
 	"artillery": {
 		"name": "Artillery",
-		"build_cost": 200,
+		"build_cost": 130,
 		"refund_fraction": 0.7,
 		"upgrade_costs": [0, 130, 190],
 		"tiers": [
@@ -115,7 +115,7 @@ const ENEMIES := {
 		"armor": 0.0,
 		"core_damage": 1,
 		"air": false,
-		"kill_reward": 6,
+		"kill_reward": 3,
 	},
 	"fast": {
 		"name": "Fast",
@@ -124,7 +124,7 @@ const ENEMIES := {
 		"armor": 0.0,
 		"core_damage": 1,
 		"air": false,
-		"kill_reward": 8,
+		"kill_reward": 4,
 	},
 	"armored": {
 		"name": "Armored",
@@ -133,7 +133,7 @@ const ENEMIES := {
 		"armor": 12.0,
 		"core_damage": 1,
 		"air": false,
-		"kill_reward": 12,
+		"kill_reward": 6,
 	},
 	"flying": {
 		"name": "Flying",
@@ -142,7 +142,7 @@ const ENEMIES := {
 		"armor": 0.0,
 		"core_damage": 1,
 		"air": true,
-		"kill_reward": 10,
+		"kill_reward": 5,
 	},
 	"boss": {
 		"name": "Boss",
@@ -151,7 +151,7 @@ const ENEMIES := {
 		"armor": 8.0,
 		"core_damage": 5,
 		"air": false,
-		"kill_reward": 70,
+		"kill_reward": 35,
 	},
 }
 

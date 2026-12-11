@@ -1,0 +1,76 @@
+G29 Beacon Defense - node23 economy fix (apply sensitivity-diagnostic finding)
+=============================================================================
+generated: 2026-12-10
+
+What changed (scripts/balance_params.gd ONLY — economy levers, no tower/enemy/
+wave stats):
+  kill rewards HALVED        grunt 6->3, fast 8->4, armored 12->6,
+                             flying 10->5, boss 70->35   (the "kill gold down"
+                             lever; node22's 0.5x break-even)
+  artillery build cost       200 -> 130                    (the under-generous
+                             tower that was all-loss at economy 1.0; cost is an
+                             economy knob, and 130 is the value where artillery
+                             survives the opening waves instead of leaking out)
+
+  UNCHANGED: start gold (100), wave-clear reward (30 + 8*(n-1)), all other
+  tower build/upgrade costs, all tower combat stats (damage/range/fire/splash/
+  block), all enemy combat stats (hp/speed/armor/core_damage), wave composition
+  and escalation. Node20 (tower/enemy stats) is a separate node.
+
+Why (node22 diagnostic -> this fix):
+  node22's single-lever sensitivity sweep found every economy lever sat on a
+  ~100%-win plateau at economy 1.0 / default difficulty, i.e. the default
+  economy was still trivially winnable after node19's re-tune. The surfaced
+  break-even multipliers were wave_clear 0.5x, start_gold 0.5x, build_cost
+  1.25x, and kill_gold "needs < 0.5x" (node22 only looked at difficulty 1.0 and
+  three strategies, so it under-reported kill_gold and never saw artillery).
+
+  Applying wave_clear/start_gold 0.5x verbatim over-tightens: mage/barracks
+  collapse to 0/6 and artillery (untested by node22) dies in the opening waves
+  because its first tower becomes unaffordable. build_cost 1.25x verbatim
+  collapses every strategy to 0/6. So the fix is calibrated rather than the
+  literal three-at-once break-evens:
+
+    * kill gold halved (0.5x) -- the one lever that reshapes the whole
+      difficulty curve rather than the single default cell. It removes the
+      late-game gold snowball that let every greedy strategy clear difficulty
+      1.6/2.0 for free.
+    * artillery build cost 200 -> 130 -- the only economy-only way to lift
+      artillery-siege off its all-loss (0/6) floor. At 200 it cannot afford a
+      first tower before the core leaks out; at 130 it does, and the halved
+      kill income then keeps it from steamrolling the high difficulties.
+
+Result -- economy 1.0, difficulty axis (5 strategies x 6 difficulty, win count
+out of 6; cells are deterministic 0/1 as in node19):
+
+  BEFORE (node19 HEAD):  {archer 5, mage 3, artillery 0, barracks 4, balanced 5}
+                         artillery all-LOSS; archer/balanced near all-win
+  AFTER  (node23):       {archer 4, mage 3, artillery 4, barracks 2, balanced 4}
+                         band [2,3,4,4,4] -- no strategy wins all 6, no
+                         strategy loses all 6
+
+Result -- economy axis (aggregate win rate over all strategy x difficulty
+cells, full 150-cell grid):
+  econ 0.5=0.067   0.75=0.167   1.0=0.567   1.5=1.000   2.0=1.000
+  (0.5x clearly < 0.75x < 1.0x; the axis climbs gradually instead of snapping
+  from ~0% to ~100% at one threshold.)
+
+Contract check (parsed programmatically from the committed CSV):
+  * no all-win / all-loss strategy column at economy 1.0 ........... PASS
+  * economy axis 0.5x < 0.75x < 1.0x strict, non-decreasing ........ PASS
+  * no single dominant strategy / no dominant tower composition .... PASS
+    (top tower type archer 46.4% < 50%; 29 distinct winning compositions)
+
+Honest caveats for the human playtest / next nodes:
+  1. The sim is fully deterministic and every strategy is a greedy bot, so each
+     (strategy,difficulty) cell is binary 0/1 and the economy axis is a
+     staircase of aggregate values, not a smooth curve.
+  2. artillery-siege's viability is a knife-edge on its build cost: 130 wins
+     (4/6), 131 loses everything (0/6), because the bot either affords a first
+     artillery by wave 2 or it does not. The kill-gold halving is what gives
+     artillery a real difficulty response (loses at 1.6/2.0); node20's tower
+     re-tune should make this response robust and gradual rather than a cliff.
+  3. Tension remains mostly binary (0.0 or 1.0) -- that is node15 defect 2,
+     explicitly node20's scope, not touched here.
+
+Evidence CSV: balance-results/node23_full_sweep.csv (150 cells, 20 games/cell)
